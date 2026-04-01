@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> </title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="index.css">
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel para compilar JSX en el navegador -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Librerías para Exportar a Word -->
+    <script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <!-- App Entry Point -->
+    <script type="text/babel">
+const { useState, useEffect, useCallback, useMemo } = React;
+
+const STORAGE_KEY = "pie-estudiantes";
+const LOGO_STORAGE_KEY = "ltp-logo-base64";
+
+// --- Constantes y Opciones ---
+const initialFormData = () => ({
+  id: Date.now().toString(),
+  creadoEn: new Date().toISOString(),
+  actualizadoEn: new Date().toISOString(),
+  nombreIdentidad: "",
+  nombreSocial: "",
+  fechaNacimiento: "",
+  edad: "",
+  establecimiento: "Liceo Técnico Profesional de Río Bueno",
+  curso: "",
+  fechaEvaluacion: "",
+  diagnostico: "",
+  fechaDiagnostico: "",
+  motivoTipo: "",
+  instrumentosAplicados: "",
+  antecedentesEscolar: "",
+  // IV. Análisis Cualitativo
+  areaCognitiva: "",
+  areaComunicativa: "",
+  escalaLectura: "",
+  escalaEscritura: "",
+  escalaMatematica: "",
+  habilidadesPersonales: "",
+  habilidadesMotoras: "",
+  // Pautas Docentes
+  pautaPedagogica: Array(10).fill(""),
+  pautaSocial: Array(10).fill(""),
+  pautaTEA_comunicacion: Array(4).fill(""),
+  pautaTEA_flexibilidad: Array(4).fill(""),
+  pautaTEA_sensorial: Array(4).fill(""),
+  pautaTEA_autonomia: Array(4).fill(""),
+  // V y VI
+  sintesisCognitiva: "",
+  sintesisPersonal: "",
+  sintesisMotora: "",
+  sintesisConclusiones: "", // Ahora será VI. CONCLUSIÓN
+  // VII. Sugerencias
+  sugerEstablecimiento: "",
+  sugerEquipoAula: "",
+  sugerEstudiante: "",
+  sugerFamilia: "",
+  sugerOtros: "",
+  recomendacionesAVD: "",
+  // Profesional
+  profNombre: "",
+  profRut: "",
+  profProfesion: "",
+  profRegistro: "",
+  docNombre: "",
+  docRut: "",
+  docProfesion: "",
+  docTeaNombre: "",
+  docTeaRut: "",
+  docTeaProfesion: "",
+});
+
+const PAUTA_PEDAGOGICA = [
+  "Demuestra comprensión de instrucciones orales, escritas o en lengua de señas.",
+  "Manifiesta disposición para el aprendizaje, prestando atención e interés por las tareas.",
+  "Mantiene la atención en las actividades durante períodos adecuados a su edad y NEE.",
+  "Organiza su tiempo y materiales para iniciar, desarrollar y concluir una actividad.",
+  "Utiliza estrategias personales o apoyos para resolver dificultades.",
+  "Participa en actividades grupales, colaborando y respetando turnos.",
+  "Muestra iniciativa en el desarrollo de tareas, proponiendo ideas o alternativas.",
+  "Expresa ideas, emociones o experiencias a través de diversos lenguajes.",
+  "Evidencia avances en la ejecución de tareas escolares, mostrando esfuerzo y persistencia.",
+  "Reflexiona sobre su propio proceso de aprendizaje, reconociendo logros y desafíos.",
+];
+
+const PAUTA_SOCIAL = [
+  "Atiende y muestra interés ante las interacciones comunicativas.",
+  "Participa en intercambios comunicativos, respetando turnos e interviniendo de diversas formas.",
+  "Colabora y participa en actividades grupales o de juego colectivo.",
+  "Inicia interacciones sociales y propone ideas en actividades compartidas.",
+  "Participa en la organización de juegos o tareas, expresando ideas y negociando acuerdos.",
+  "Recibe y responde a comentarios, críticas o sugerencias de pares o adultos.",
+  "Solicita ayuda o colaboración cuando la necesita.",
+  "Acepta ayuda o acompañamiento de pares o adultos.",
+  "Establece y mantiene vínculos positivos con sus compañeros.",
+  "Reconoce y expresa emociones propias y de otros, mostrando empatía.",
+];
+
+const LOGRO_OPCIONES = [
+  { value: "", label: "—" },
+  { value: "1", label: "1 - En inicio" },
+  { value: "2", label: "2 - En desarrollo" },
+  { value: "3", label: "3 - Logrado" },
+  { value: "N/O", label: "N/O" },
+];
+
+const EVALUATION_TEA_CATEGORIES = [
+  {
+    id: 'comunicacion',
+    title: 'Comunicación y Pragmática Social',
+    campo: 'pautaTEA_comunicacion',
+    questions: [
+      'Comprende el lenguaje figurado, bromas, ironías o sarcasmos comunes a su edad.',
+      'Inicia y mantiene conversaciones con sus pares sin monopolizar el tema de interés.',
+      'Comprende las normas implícitas de interacción social (ej. distancia física, turnos de habla).',
+      'Expresa sus emociones y estados internos de forma funcional y adaptativa.'
+    ]
+  },
+  {
+    id: 'flexibilidad',
+    title: 'Funciones Ejecutivas y Flexibilidad',
+    campo: 'pautaTEA_flexibilidad',
+    questions: [
+      'Acepta cambios imprevistos en la rutina escolar sin desregularse.',
+      'Tolera la frustración ante la corrección de errores o al perder en actividades.',
+      'Realiza transiciones entre actividades de distinto interés sin resistencia extrema.',
+      'Logra flexibilizar su punto de vista cuando se le presentan alternativas lógicas.'
+    ]
+  },
+  {
+    id: 'sensorial',
+    title: 'Procesamiento Sensorial en el Aula',
+    campo: 'pautaTEA_sensorial',
+    questions: [
+      'Tolera estímulos auditivos intensos o inesperados del colegio (timbres, casino).',
+      'Mantiene la atención en clases sin necesidad de autoestimulación motora disruptiva.',
+      'Participa en actividades grupales sin presentar evitación por contacto físico o proximidad.',
+      'Regula su nivel de alerta (no se muestra excesivamente aletargado ni hiperactivo).'
+    ]
+  },
+  {
+    id: 'autonomia',
+    title: 'Autonomía y Habilidades Académicas',
+    campo: 'pautaTEA_autonomia',
+    questions: [
+      'Organiza sus materiales, mochila y tiempos de estudio de forma independiente.',
+      'Solicita ayuda de manera funcional y oportuna cuando no comprende una instrucción.',
+      'Comprende y sigue instrucciones complejas dadas al grupo curso.',
+      'Se desplaza de forma independiente y segura por las distintas dependencias.'
+    ]
+  }
+];
+
+const SCORING_TEA_OPTIONS = [
+  { value: "", label: "—" },
+  { value: "1", label: "1 - Rara vez / Apoyo Total" },
+  { value: "2", label: "2 - A veces / Apoyo Significativo" },
+  { value: "3", label: "3 - Generalmente / Apoyo Mínimo" },
+  { value: "4", label: "4 - Siempre / Autónomo" },
+  { value: "N/O", label: "N/O" },
+];
+
+const SECCIONES = [
+  { id: "identificacion", label: "I. Identificación", icon: "👤" },
+  { id: "motivo", label: "II. Motivo de Evaluación", icon: "📋" },
+  { id: "antecedentes", label: "III. Antecedentes Históricos", icon: "📚" },
+  { id: "analisis", label: "IV. Análisis Cualitativo", icon: "🔍" },
+  { id: "pauta", label: "Pautas de Observación", icon: "📊" },
+  { id: "sintesis", label: "V. Síntesis", icon: "📝" },
+  { id: "sugerencias", label: "VI. Sugerencias", icon: "💡" },
+  { id: "profesional", label: "Profesional Responsable", icon: "🏅" },
+];
+
+function calcularEdad(fechaNac) {
+  if (!fechaNac) return "";
+  const hoy = new Date();
+  const nac = new Date(fechaNac);
+  let edad = hoy.getFullYear() - nac.getFullYear();
+  const m = hoy.getMonth() - nac.getMonth();
+  if (m < 0 || (m === 0 && hoy.getDate() < nac.getDate())) edad--;
+  return `${edad} años`;
+}
+
+// --- Componente de Notificación ---
+const Toast = ({ msg, tipo }) => {
+  if (!msg) return null;
+  return (
+    <div className={`toast ${tipo}`}>
+      {tipo === 'ok' && '✓'}
+      {tipo === 'err' && '⚠️'}
+      {tipo === 'info' && 'ℹ️'}
+      {msg}
+    </div>
+  );
+};
+
+// --- Main App Component ---
+function App() {
+  const [vista, setVista] = useState("lista"); // lista | editor | preview
+  const [estudiantes, setEstudiantes] = useState([]);
+  const [estudianteActual, setEstudianteActual] = useState(null);
+  const [form, setForm] = useState(null);
+  const [seccionActiva, setSeccionActiva] = useState("identificacion");
+  const [busqueda, setBusqueda] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [logoSrc, setLogoSrc] = useState(null);
+  const [apiKey, setApiKey] = useState("");
+  const [showConfig, setShowConfig] = useState(false);
+  const [showAiModal, setShowAiModal] = useState(false);
+  const [aiText, setAiText] = useState("");
+  const [aiFiles, setAiFiles] = useState([]);
+  const [procesandoIa, setProcesandoIa] = useState(false);
+  const [armonizandoPauta, setArmonizandoPauta] = useState(false);
+  
+  // Utilidad localStorage directa
+  const storageGet = (key) => {
+      try {
+          return localStorage.getItem(key);
+      } catch(e) { console.error(e); return null; }
+  };
+  const storageSet = (key, value) => {
+      try {
+          localStorage.setItem(key, value);
+      } catch(e) { console.error(e); }
+  };
+
+  // --- Utilidad IndexedDB (Para Archivos Pesados) ---
+  const dbPromise = React.useMemo(() => {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('PieInformesDB', 1);
+      request.onerror = (e) => reject('Error abriendo DB');
+      request.onsuccess = (e) => resolve(e.target.result);
+      request.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('files')) {
+          db.createObjectStore('files', { keyPath: 'id' });
+        }
+      };
+    });
+  }, []);
+
+  const saveFilesToDB = async (id, files) => {
+    try {
+      const db = await dbPromise;
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put({ id, files });
+      return new Promise(resolve => tx.oncomplete = resolve);
+    } catch(e) { console.error("Error guardando archivos", e); }
+  };
+
+  const loadFilesFromDB = async (id) => {
+    try {
+      const db = await dbPromise;
+      const tx = db.transaction('files', 'readonly');
+      const request = tx.objectStore('files').get(id);
+      return new Promise(resolve => {
+        request.onsuccess = () => resolve(request.result?.files || []);
+      });
+    } catch(e) { console.error("Error cargando archivos", e); return []; }
+  };
+
+  const deleteFilesFromDB = async (id) => {
+    try {
+      const db = await dbPromise;
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete(id);
+      return new Promise(resolve => tx.oncomplete = resolve);
+    } catch(e) { console.error("Error borrando archivos", e); }
+  };
+
+  useEffect(() => {
+    // Cargar estudiantes y logo
+    const data = storageGet(STORAGE_KEY);
+    if (data) {
+        try { setEstudiantes(JSON.parse(data)); } catch (e) { setEstudiantes([]); }
+    }
+    const logo = storageGet(LOGO_STORAGE_KEY);
+    if (logo) setLogoSrc(logo);
+    const storedKey = storageGet("pie-api-key");
+    if (storedKey) setApiKey(storedKey);
+  }, []);
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      setLogoSrc(dataUrl);
+      storageSet(LOGO_STORAGE_KEY, dataUrl);
+      showToast("Logo actualizado", "ok");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const showToast = (msg, tipo = "ok") => {
+    setToast({ msg, tipo });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const guardarApiKey = (k) => {
+    setApiKey(k);
+    storageSet("pie-api-key", k);
+    showToast("Configuración guardada", "ok");
+    setShowConfig(false);
+  };
+
+  const guardarStorageContext = (lista) => {
+    storageSet(STORAGE_KEY, JSON.stringify(lista));
+  };
+
+  // --- Acciones ---
+  const nuevoEstudiante = () => {
+    setForm(initialFormData());
+    setEstudianteActual(null);
+    setAiFiles([]);
+    setSeccionActiva("identificacion");
+    window.scrollTo(0,0);
+    setVista("editor");
+  };
+
+  const editarEstudiante = async (est) => {
+    setForm({ ...est });
+    setEstudianteActual(est.id);
+    setSeccionActiva("identificacion");
+    
+    // Cargar archivos respaldados desde IndexedDB
+    const files = await loadFilesFromDB(est.id);
+    setAiFiles(files);
+    
+    window.scrollTo(0,0);
+    setVista("editor");
+  };
+
+  const guardarEstudiante = async (mostrarToast = true) => {
+    setGuardando(true);
+    const actualizado = { ...form, actualizadoEn: new Date().toISOString() };
+    let nuevaLista;
+    let currentId = estudianteActual;
+    
+    if (estudianteActual) {
+      nuevaLista = estudiantes.map((e) => (e.id === estudianteActual ? actualizado : e));
+    } else {
+      nuevaLista = [...estudiantes, actualizado];
+      setEstudianteActual(actualizado.id);
+      currentId = actualizado.id;
+    }
+    setEstudiantes(nuevaLista);
+    guardarStorageContext(nuevaLista);
+    setForm(actualizado);
+    
+    // Respaldar archivos pesados en IndexedDB asociados al ID del informe
+    if (aiFiles.length > 0) {
+      await saveFilesToDB(currentId, aiFiles);
+    } else {
+      await deleteFilesFromDB(currentId);
+    }
+    
+    setGuardando(false);
+    if (mostrarToast) showToast("Módulo guardado exitosamente 💾", "ok");
+  };
+
+  const eliminarEstudiante = async (id, e) => {
+    if (e) e.stopPropagation();
+    
+    // 3 Pasos de confirmación
+    if (!window.confirm("PASO 1/3: ¿Estás seguro de que deseas eliminar este informe de forma permanente?")) return;
+    if (!window.confirm("PASO 2/3: ATENCIÓN - Esta acción es totalmente IRREVERSIBLE y se perderán todos los datos. ¿Continuar?")) return;
+    if (!window.confirm("PASO 3/3: ÚLTIMA ADVERTENCIA. ¿Estás absolutamente seguro de querer borrar este informe y todos sus archivos adjuntos?")) return;
+    
+    const nuevaLista = estudiantes.filter((est) => est.id !== id);
+    setEstudiantes(nuevaLista);
+    guardarStorageContext(nuevaLista);
+    await deleteFilesFromDB(id); // Borrar archivos del IndexedDB
+    
+    showToast("Informe eliminado definitivamente", "err");
+  };
+
+  // --- Exportar / Importar ---
+  const exportarDatos = () => {
+    if (estudiantes.length === 0) {
+        showToast("No hay datos para exportar", "err");
+        return;
+    }
+    const dataStr = JSON.stringify(estudiantes, null, 2);
+    const blob = new Blob([dataStr], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `pie_respaldo_${new Date().toISOString().split("T")[0]}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast("Respaldo descargado", "ok");
+  };
+
+  const importarDatos = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (Array.isArray(data)) {
+            if(window.confirm(`Se encontraron ${data.length} registros. ¿Deseas añadirlos a los datos existentes?`)) {
+                // Merge evitando duplicados por ID
+                const combinados = [...estudiantes];
+                let nuevos = 0;
+                data.forEach(item => {
+                    const idx = combinados.findIndex(i => i.id === item.id);
+                    if (idx === -1) {
+                        combinados.push(item);
+                        nuevos++;
+                    } else {
+                        combinados[idx] = item; // sobreescribe si existe
+                    }
+                });
+                setEstudiantes(combinados);
+                guardarStorageContext(combinados);
+                showToast(`Datos importados (${nuevos} nuevos)`, "ok");
+            }
+        }
+      } catch (err) {
+        showToast("Error al leer el archivo JSON", "err");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = null; // reset input
+  };
+
+  // --- Helper: llamar Gemini consultando primero los modelos reales de la key ---
+  const llamarGemini = async (cleanKey, payload) => {
+    // Paso 1: Consultar qué modelos tiene disponibles ESTA key específica
+    let modelosDisponibles = [];
+    try {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`);
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        modelosDisponibles = (listData.models || []).filter(m => 
+          m.supportedGenerationMethods?.includes("generateContent")
+        );
+        console.log("[Gemini] Modelos disponibles para tu key:", modelosDisponibles.map(m => m.name));
+      } else {
+        const errData = await listRes.json().catch(() => ({}));
+        throw new Error(`API Key rechazada por Google (HTTP ${listRes.status}): ${errData.error?.message || 'Error desconocido'}. Copia tu key desde https://aistudio.google.com`);
+      }
+    } catch(e) {
+      if (e.message.includes("API Key rechazada")) throw e;
+      throw new Error("Sin conexión a internet o la red bloquea a Google.");
+    }
+
+    if (modelosDisponibles.length === 0) {
+      throw new Error("Tu API Key es válida, pero Google no devolvió ningún modelo con acceso a generateContent. Ve a https://aistudio.google.com y asegúrate de tener la Generative Language API habilitada.");
+    }
+
+    // Paso 2: Ordenar los modelos disponibles por preferencia (mejor calidad primero para esta key)
+    const PRIORIDAD_NOMBRES = [
+      "gemini-flash-latest",       // Alias estable al mejor flash disponible
+      "gemini-flash-lite-latest",  // Alternativa lite estable
+      "gemini-2.5-flash",          // Mejor modelo 2.5 (puede estar saturado, se reintenta)
+      "gemini-2.5-pro",            // Pro 2.5 (también puede saturarse)
+      "gemma-3-27b-it",            // Mejor calidad entre los gemma
+      "gemma-3-12b-it",
+      "gemma-3-4b-it",
+    ];
+    const ordenados = [];
+    for (const nombre of PRIORIDAD_NOMBRES) {
+      const match = modelosDisponibles.find(m => m.name.includes(nombre) && !ordenados.find(o => o.name === m.name));
+      if (match) ordenados.push(match);
+    }
+    // Agregar cualquier modelo restante no cubierto por prioridades
+    modelosDisponibles.forEach(m => { 
+      if (!ordenados.find(o => o.name === m.name) && !m.name.includes("tts") && !m.name.includes("image") && !m.name.includes("robotics") && !m.name.includes("computer-use") && !m.name.includes("research")) {
+        ordenados.push(m);
+      }
+    });
+
+    console.log("[Gemini] Orden de intento:", ordenados.map(m => m.name));
+
+    // Paso 3: Intentar con cada modelo en orden, con retry automático en 503
+    let lastError = null;
+    for (const modelo of ordenados) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/${modelo.name}:generateContent?key=${cleanKey}`;
+      let res;
+      try {
+        res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      } catch(netErr) {
+        throw new Error("Sin conexión a internet.");
+      }
+      // Retry automático una vez si el modelo está saturado (503)
+      if (res.status === 503) {
+        console.warn(`[Gemini] ${modelo.name} saturado (503), reintentando en 3s...`);
+        await new Promise(r => setTimeout(r, 3000));
+        try {
+          res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        } catch(netErr) { throw new Error("Sin conexión a internet."); }
+      }
+      if (res.ok) {
+        console.log("[Gemini] ✅ Éxito con modelo:", modelo.name);
+        return await res.json();
+      }
+      let errMsg = `HTTP ${res.status}`;
+      try { const e = await res.json(); errMsg = e.error?.message || errMsg; } catch(_) {}
+      lastError = new Error(`${modelo.name.replace("models/","")}: ${errMsg}`);
+      console.warn("[Gemini] ❌ Falló:", lastError.message, "— probando siguiente...");
+    }
+    throw new Error(`Ningún modelo respondió. Modelos que Google dice que tienes: ${modelosDisponibles.map(m=>m.name.replace("models/","")).join(", ")}. Último error: ${lastError?.message}`);
+  };
+
+  // --- IA Autofill ---
+  const procesarConIA = async () => {
+    if (!apiKey) {
+      showToast("Falta la API Key de OpenAI en Configuración", "err");
+      setShowAiModal(false);
+      setShowConfig(true);
+      return;
+    }
+    if (!aiText.trim() && aiFiles.length === 0) {
+      showToast("Ingresa texto o sube un documento (Imagen/PDF)", "err");
+      return;
+    }
+    
+    setProcesandoIa(true);
+    try {
+      const promptContext = `
+Actúa como un Psicopedagogo experto y de altísimo nivel redactando un Informe Técnico PIE (Programa de Integración Escolar) para un colegio. Recibirás información bruta, antecedentes e informes previos. Tu tarea es extraer e inferir los datos para completar un Informe PIE estándar.
+REGLAS ESTRICTAS Y OBLIGATORIAS PARA EL CONTENIDO:
+1. DATOS DUROS: Si nombres, RUT o fechas no aparecen en el texto del usuario, déjalos estrictamente en blanco. Jamás inventes ruts, nombres ni fechas.
+2. COMPLETITUD: Para TODAS las áreas cualitativas, ESTÁ PROHIBIDO dejar campos en blanco. Si falta info, infiere lógicamente basándote en la edad, diagnóstico o contexto. 
+
+3. REGLAS DE REDACCIÓN POR SECCIÓN (¡OBLIGATORIAS!):
+- Área Cognitiva y Comunicativa: Debes enfocarte y mencionar obligatoriamente: Atención y concentración, Memoria (corto/largo plazo), Funciones ejecutivas (planificación, organización, control inhibitorio), Razonamiento lógico-matemático, Resolución de problemas y creatividad, Lenguaje oral/escrito (vocabulario, gramática, coherencia), Comprensión lectora/auditiva. Expresión, Habilidades digitales y Habilidades adaptativas.
+- Habilidades Personales y Socioemocionales: Enfócate en: autoestima, autoconfianza, motivación intrínseca, talentos, manejo de emociones y autorregulación, tolerancia a la frustración, trabajo en equipo, empatía, resolución de conflictos, persistencia y flexibilidad cognitiva.
+- Habilidades motoras, de autonomía y sensoriales: Enfócate en: motricidad gruesa (equilibrio, coordinación), motricidad fina (escritura, manipulación), autonomía funcional (cuidado de sí mismo, alimentación, vestuario, rutinas, seguridad) y capacidades sensoperceptivas (integración sensorial, uso de lentes/audífonos).
+- Síntesis: Debe ser un resumen estructurado mencionando claramente: Fortalezas (capacidades, avances), Desafíos o necesidades (dificultades, barreras), Progresos (evolución), Contexto (familia, escuela) y Estrategias que han funcionado.
+- Conclusión: Pon énfasis en colocar de manera clara y directa el diagnóstico final. Ejemplos válidos: Dificultades Específicas de Aprendizaje (DEA), Trastorno del Espectro Autista (TEA), Discapacidad Intelectual Leve (DIL), Funcionamiento Intelectual Limítrofe (FIL), o TDA/TDA-H.
+- Sugerencias y Recomendaciones (AVD, Aula, etc): Deben ser escritas en forma de viñetas (bullet points) y ser acciones claras orientadas a la inclusión, el Diseño Universal de Aprendizaje (DUA), organización del tiempo escolar, estrategias para calmarse y recomendaciones prácticas para la familia en la vida cotidiana.
+
+CRITERIOS DIAGNÓSTICOS DEA (NORMATIVA CHILENA): Si el estudiante presenta Dificultades Específicas del Aprendizaje, incorpora (si aplica o se infiere del texto) la terminología oficial en la síntesis o análisis:
+- DEA Lectura: Afectación en comprensión, lectura oral lenta con omisiones, distorsiones, sustituciones o bloqueos. Dificultad en procesos de codificación, destrezas auditivo-fonémicas, vocabulario visual y captación de significados globales. Retraso pedagógico de 2 años o más.
+- DEA Escritura: Omisión/confusión/inversión/transposición de letras y sílabas, uniones/separaciones indebidas y producción de textos de baja calidad (errores gramaticales/ortográficos).
+- DEA Matemáticas: Afectación en cálculos básicos (adición, sustracción, multiplicación, división), concepto de número o resolución de problemas prenuméricos (más que abstractos). Desnivel notable entre capacidad y rendimiento.
+
+4. LENGUAJE: Debe ser estrictamente empático, técnico y formal.
+5. Devuelve ÚNICAMENTE un objeto JSON válido, sin bloques de código markdown (\`\`\`).
+5. Formato JSON (respeta exactamente estas llaves): {
+  "nombreIdentidad": "", "nombreSocial": "", "fechaNacimiento": "YYYY-MM-DD", "curso": "",
+  "fechaEvaluacion": "YYYY-MM-DD", "diagnostico": "", "fechaDiagnostico": "YYYY-MM-DD",
+  "instrumentosAplicados": "", "antecedentesEscolar": "", "areaCognitiva": "",
+  "areaComunicativa": "", "escalaLectura": "", "escalaEscritura": "", "escalaMatematica": "",
+  "habilidadesPersonales": "", "habilidadesMotoras": "", "sintesisCognitiva": "",
+  "sintesisPersonal": "", "sintesisMotora": "", "sintesisConclusiones": "",
+  "sugerEstablecimiento": "", "sugerEquipoAula": "", "sugerEstudiante": "", "sugerFamilia": "", "sugerOtros": "", "recomendacionesAVD": "", "acuerdosFam": "Redacta esta sección siguiendo estrictamente este formato: Inicia con 'Como establecimiento nos comprometemos a' seguida de los compromisos del liceo separados por punto y coma (;). Luego, sin saltos de línea, continúa con 'Como familia nos comprometemos a' seguida de los compromisos de la familia, también separados por punto y coma (;). NO utilices viñetas ni guiones."
+}
+Si un campo no aplica ni se puede inferir con la información provista, asegúrate de dejar el valor vacío "".
+
+Texto del informe a analizar:
+"""
+${aiText}
+"""
+`;
+      const cleanKey = apiKey.trim();
+      
+      const parts = [{ text: promptContext }];
+      aiFiles.forEach(f => {
+         parts.push({
+            inlineData: { mimeType: f.mimeType, data: f.data }
+         });
+      });
+
+      const payload = {
+        contents: [{ parts }],
+        generationConfig: { temperature: 0.3 }
+      };
+
+      if (!cleanKey.startsWith("AIza")) {
+        throw new Error("Una API Key de Google siempre empieza con 'AIza'. ¿Seguro que copiaste la llave correcta?");
+      }
+
+      const data = await llamarGemini(cleanKey, payload);
+      let content = data.candidates[0].content.parts[0].text.trim();
+      if (content.startsWith("```json")) content = content.replace(/^```json/, "").replace(/```$/, "").trim();
+      else if (content.startsWith("```")) content = content.replace(/^```/, "").replace(/```$/, "").trim();
+      
+      const parsed = JSON.parse(content);
+      
+      setForm(prev => {
+        const next = { ...prev, ...parsed };
+        if (parsed.fechaNacimiento) next.edad = calcularEdad(parsed.fechaNacimiento);
+        return next;
+      });
+      
+      showToast("Informe autocompletado con éxito por la IA ✨", "ok");
+      setShowAiModal(false);
+      setAiText("");
+      // setAiFiles([]); // SE COMENTA para que los archivos subidos persistan como respaldo en IndexedDB
+    } catch (err) {
+      console.error("Gemini Error:", err);
+      if (err.message.toLowerCase().includes("quota") || err.message.includes("limit: 0")) {
+         showToast("Error de Cuenta Google: Revisa que la facturación de tu API Key esté correctamente configurada.", "err");
+      } else {
+         showToast("Error de IA: " + err.message.substring(0, 100) + "...", "err");
+      }
+    } finally {
+      setProcesandoIa(false);
+    }
+  };
+
+  // --- IA Armonizar Pauta ---
+  const armonizarConPauta = async () => {
+    if (!apiKey) {
+      showToast("Falta la API Key de Google en Configuración", "err");
+      setShowConfig(true);
+      return;
+    }
+    
+    setArmonizandoPauta(true);
+    showToast("Armonizando secciones con IA...", "info");
+    try {
+      const pautaPedagogicaTexto = PAUTA_PEDAGOGICA.map((p, i) => `${p}: ${form.pautaPedagogica[i] || 'No Evaluado'}`).join('\n');
+      const pautaSocialTexto = PAUTA_SOCIAL.map((p, i) => `${p}: ${form.pautaSocial[i] || 'No Evaluado'}`).join('\n');
+      
+      let pautaTeaTexto = "";
+      let teaPromptInstruct = "";
+      const isTeaAnswered = EVALUATION_TEA_CATEGORIES.some(cat => form[cat.campo].some(v => v !== ""));
+      if(isTeaAnswered) {
+          pautaTeaTexto = "\nPAUTA DE PERFIL FUNCIONAL TEA (Escala 1 al 4):\n";
+          EVALUATION_TEA_CATEGORIES.forEach(cat => {
+              pautaTeaTexto += `[Área: ${cat.title}]\n`;
+              cat.questions.forEach((q, i) => {
+                 pautaTeaTexto += `- ${q}: ${form[cat.campo][i] || 'No Evaluado'}\n`;
+              });
+          });
+          teaPromptInstruct = `
+INSTRUCCIÓN ESPECIAL TEA: Se ha proporcionado un "Perfil Funcional TEA" de este estudiante. Debes darle un ÉNFASIS MUY ALTO a este perfil al redactar el informe. 
+- En el campo 'Habilidades Motoras', incluye también sus características de 'Autonomía y Habilidades Académicas' así como su 'Procesamiento Sensorial' basándote en la pauta TEA.
+- En el campo 'Habilidades Personales', incluye sus 'Funciones Ejecutivas', desregulación y pragmática social de la pauta.
+- En las sugerencias, recomienda estrictamente apoyos TEACCH, anticipación, anticipación visual, e integración sensorial alineados a sus debilidades en la pauta TEA.
+`;
+      }
+
+      const promptContext = `
+ACTÚA como un Psicopedagogo experto y meticuloso. 
+Se te entrega un Informe PIE que ya contiene descripciones cualitativas en cada área, junto con los resultados estructurados de las pautas de observación (Pedagógica y TEA).
+Tu tarea PRINCIPAL es COMPLEMENTAR, PRECISAR y CORREGIR los textos existentes del informe para que sean 100% coherentes con lo que el profesor marcó en las pautas, manteniendo y respetando la información valiosa que el usuario ya había escrito.
+
+PAUTA PEDAGÓGICA (Evaluación del Docente 1=Inicio, 2=Desarrollo, 3=Logrado, N/O=No Observado):
+${pautaPedagogicaTexto}
+
+PAUTA SOCIAL Y EMOCIONAL (Evaluación del Docente):
+${pautaSocialTexto}
+${pautaTeaTexto}
+
+TEXTO ACTUAL DE LAS ÁREAS CUALITATIVAS DEL INFORME (¡Mantenlo como base y complétalo/corrígelo!):
+Área Cognitiva: ${form.areaCognitiva}
+Área Comunicativa: ${form.areaComunicativa}
+Escala Lectura: ${form.escalaLectura}
+Escala Escritura: ${form.escalaEscritura}
+Escala Matemática: ${form.escalaMatematica}
+Habilidades Personales: ${form.habilidadesPersonales}
+Habilidades Motoras/Sensorial/AVD: ${form.habilidadesMotoras}
+Síntesis Cognitiva: ${form.sintesisCognitiva}
+Síntesis Personal: ${form.sintesisPersonal}
+Síntesis Motora: ${form.sintesisMotora}
+Conclusión: ${form.sintesisConclusiones}
+Sugerencias Establecimiento: ${form.sugerEstablecimiento}
+Sugerencias Familia: ${form.sugerFamilia}
+Sugerencias Estudiante/Aula: ${form.sugerEquipoAula} / ${form.sugerEstudiante}
+Sugerencias AVD: ${form.recomendacionesAVD}
+
+REGLAS GLOBALES E INSTRUCCIONES ESTRICTAS:
+1. ARMONIZAR SIN DESTRUIR: No borres el texto original proporcionado en "TEXTO ACTUAL". Debes leerlo, validarlo contra la Pauta, y luego expandirlo, precisarlo o matizarlo. 
+2. CORRECCIÓN Y COHERENCIA: Si el "Texto Actual" dice que un alumno tiene "excelente atención", pero la Pauta marca "Atención en clase: 1 (En Inicio)", DEBES CORREGIR el texto indicando los desafíos atencionales reportados por el docente para crear coherencia absoluta.
+3. CREACIÓN DESDE CERO SÓLO SI ESTÁ VACÍO: Si algún campo del "Texto Actual" viene vacío ("" o " "), redactalo desde cero basándote totalmente en las pautas.
+4. LENGUAJE CLÍNICO-ESCOLAR: Usa lenguaje estrictamente técnico psicopedagógico (enfoque CIF) y un tono escolar formal.
+
+CRITERIOS DIAGNÓSTICOS DEA OBLIGATORIOS (NORMATIVA CHILENA): Si se infiere que el estudiante padece Dificultades Específicas de Aprendizaje o hay desafíos evidentes en esas áreas, APLICA EL SIGUIENTE VOCABULARIO TÉCNICO EN TU ARMONIZACIÓN:
+- DEA Lectura: Menciona afectación en comprensión global, lentitud en lectura oral (baja fluidez lectora), presencia de omisiones/distorsiones/bloqueos, desarrollo insuficiente de destrezas auditivo-fonémicas o retraso pedagógico (2 años o más, 2 desviaciones bajo el estándar).
+- DEA Escritura: Menciona omisiones, confusión transposición de letras, uniones/separaciones indebidas y/o baja calidad de textos.
+- DEA Matemáticas: Refiere afectación en conocimientos aritméticos básicos (adición, sustracción), concepto de número o resolución de problemas prenuméricos (más que abstractos) evidenciando un claro desnivel capacidad-rendimiento.
+${teaPromptInstruct}
+5. Devuelve ÚNICAMENTE un objeto JSON válido con las llaves proporcionadas. No uses bloques markdown.
+
+Formato JSON esperado (debes llenarlas TODAS): {
+  "areaCognitiva": "",
+  "areaComunicativa": "",
+  "escalaLectura": "",
+  "escalaEscritura": "",
+  "escalaMatematica": "",
+  "habilidadesPersonales": "",
+  "habilidadesMotoras": "",
+  "sintesisCognitiva": "",
+  "sintesisPersonal": "",
+  "sintesisMotora": "",
+  "sintesisConclusiones": "",
+  "sugerEstablecimiento": "",
+  "sugerEquipoAula": "",
+  "sugerEstudiante": "",
+  "sugerFamilia": "",
+  "sugerOtros": "",
+  "recomendacionesAVD": ""
+}
+`;
+      const cleanKey = apiKey.trim();
+      const payload = {
+        contents: [{ parts: [{ text: promptContext }] }],
+        generationConfig: { temperature: 0.3 }
+      };
+
+      const data = await llamarGemini(cleanKey, payload);
+      let content = data.candidates[0].content.parts[0].text.trim();
+      if (content.startsWith("\`\`\`json")) content = content.replace(/^\`\`\`json/, "").replace(/\`\`\`$/, "").trim();
+      else if (content.startsWith("\`\`\`")) content = content.replace(/^\`\`\`/, "").replace(/\`\`\`$/, "").trim();
+      
+      const parsed = JSON.parse(content);
+      setForm(prev => ({ ...prev, ...parsed }));
+      showToast("Áreas cualitativas armonizadas con la Pauta Docente ✨", "ok");
+    } catch (err) {
+      console.error("Gemini Error Armonizando:", err);
+      showToast("Error de IA: " + err.message.substring(0, 100), "err");
+    } finally {
+      setArmonizandoPauta(false);
+    }
+  };
+
+  const procesarSintesisMasiva = async () => {
+    if (!apiKey) { showToast("Falta API Key", "err"); return; }
+    if (estudiantes.length === 0) { showToast("No hay informes para procesar", "err"); return; }
+    
+    if(!confirm(`Esta acción por cada informe buscará secciones que podrían ser demasiado largas para la impresión y usará la IA para sintetizarlas conservando lo más importante. ¿Deseas procesar ${estudiantes.length} informes?`)) return;
+
+    setProcesandoIa(true);
+    showToast("Iniciando optimización masiva de espacios...", "info");
+    
+    // Límites aproximados de caracteres para detectar posible desbordamiento en el formato oficial
+    const LIMITS = {
+      instrumentosAplicados: 1000,
+      diagnostico: 180,
+      areaCognitiva: 1000,
+      areaComunicativa: 800,
+      escalaLectura: 800,
+      escalaEscritura: 800,
+      escalaMatematica: 800,
+      habilidadesPersonales: 1200,
+      habilidadesMotoras: 1200,
+      sintesisCognitiva: 800,
+      sintesisPersonal: 800,
+      sintesisMotora: 800,
+      sintesisConclusiones: 1000,
+      sugerEstablecimiento: 600,
+      sugerEquipoAula: 600,
+      sugerEstudiante: 600,
+      sugerFamilia: 600,
+      recomendacionesAVD: 800
+    };
+
+    try {
+      const nuevaLista = [...estudiantes];
+      let modificados = 0;
+
+      for (let i = 0; i < nuevaLista.length; i++) {
+        const est = { ...nuevaLista[i] };
+        let estModificado = false;
+
+        for (const [field, limit] of Object.entries(LIMITS)) {
+          const text = String(est[field] || "");
+          if (text.trim().length > limit) {
+             const prompt = `Actúa como un psicopedagogo experto. El siguiente texto para un informe oficial del Mineduc es DEMASIADO LARGO y no cabrá en la hoja impresa.
+             
+INSTRUCCIÓN: Sintetiza y resume el texto manteniendo TODA la información vital pero reduciendo su extensión al menos un 30%. Mantén un tono técnico y empático. Responde SOLAMENTE con el nuevo texto.
+
+Texto original:
+"${text}"`;
+
+             const payload = {
+                contents: [{ parts: [{text: prompt}] }],
+                generationConfig: { temperature: 0.2 }
+             };
+
+             try {
+               const data = await llamarGemini(apiKey.trim(), payload);
+               est[field] = data.candidates[0].content.parts[0].text.trim();
+               estModificado = true;
+             } catch(e) { console.error(`Error sintetizando campo ${field} de ${est.nombreIdentidad}`, e); }
+          }
+        }
+
+        if (estModificado) {
+          nuevaLista[i] = { ...est, actualizadoEn: new Date().toISOString() };
+          modificados++;
+        }
+      }
+
+      if(modificados > 0) {
+        setEstudiantes(nuevaLista);
+        guardarStorageContext(nuevaLista);
+        showToast(`Optimización completada: ${modificados} informes ajustados ✨`, "ok");
+      } else {
+        showToast("No se encontraron secciones desbordadas en los informes guardados.", "info");
+      }
+    } catch (err) {
+      showToast("Error en proceso masivo: " + err.message, "err");
+    } finally {
+      setProcesandoIa(false);
+    }
+  };
+
+  const procesarFormatoAcuerdosMasivo = async () => {
+    if (!apiKey) { showToast("Falta API Key", "err"); return; }
+    if (estudiantes.length === 0) { showToast("No hay informes para procesar", "err"); return; }
+    
+    if(!confirm(`Esta acción por cada informe reformateará la sección 'Acuerdos y Compromisos' para que cumplan con la nueva regla: 'Como establecimiento nos comprometemos a...' y 'Como familia nos comprometemos a...' con ideas separadas por ';'. ¿Deseas continuar?`)) return;
+
+    setProcesandoIa(true);
+    showToast("Reformateando acuerdos en todo el listado...", "info");
+    
+    try {
+      const nuevaLista = [...estudiantes];
+      let modificados = 0;
+
+      for (let i = 0; i < nuevaLista.length; i++) {
+        const est = { ...nuevaLista[i] };
+        const text = String(est.acuerdosFam || "");
+        const introEst = "Como establecimiento nos comprometemos a";
+        const introFam = "Como familia nos comprometemos a";
+        
+        // Re-formatear si: tiene viñetas, NO tiene ;, o NO tiene las frases introductorias exactas
+        if (text.trim() && (
+          text.includes("-") || 
+          text.includes("*") || 
+          !text.includes(";") || 
+          !text.includes(introEst) || 
+          !text.includes(introFam)
+        )) {
+           const prompt = `Actúa como un psicopedagogo experto. El siguiente texto de 'Acuerdos y Compromisos' tiene el formato incorrecto. 
+           REESCRIBELO para que siga estrictamente este formato oficial:
+           
+1. Inicia con 'Como establecimiento nos comprometemos a' seguida de los compromisos del liceo separados por punto y coma (;).
+2. Luego, sin saltos de línea, continúa con 'Como familia nos comprometemos a' seguida de los compromisos de la familia, también separados por punto y coma (;).
+3. NO utilices viñetas, guiones ni números.
+4. Responde ÚNICAMENTE con la nueva redacción final que irá en esa sección. No agregues saludos, introducciones ni comillas markdown.
+
+Texto original:
+"${text}"`;
+
+           const payload = {
+              contents: [{ parts: [{text: prompt}] }],
+              generationConfig: { temperature: 0.2 }
+           };
+
+           try {
+             const data = await llamarGemini(apiKey.trim(), payload);
+             est.acuerdosFam = data.candidates[0].content.parts[0].text.trim();
+             nuevaLista[i] = { ...est, actualizadoEn: new Date().toISOString() };
+             modificados++;
+           } catch(e) { console.error(`Error reformateando acuerdos de ${est.nombreIdentidad}`, e); }
+        }
+      }
+
+      if(modificados > 0) {
+        setEstudiantes(nuevaLista);
+        guardarStorageContext(nuevaLista);
+        showToast(`Se han reformateado ${modificados} informes exitosamente ✨`, "ok");
+      } else {
+        showToast("No hay cambios pendientes de formato en tus informes.", "info");
+      }
+    } catch (err) {
+      showToast("Error en proceso masivo: " + err.message, "err");
+    } finally {
+      setProcesandoIa(false);
+    }
+  };
+
+
+  // --- Helpers de formulario ---
+  const updateForm = (key, val) => {
+    setForm((prev) => {
+      const next = { ...prev, [key]: val };
+      if (key === "fechaNacimiento") next.edad = calcularEdad(val);
+      return next;
+    });
+  };
+
+  const updatePauta = (tipo, idx, val) => {
+    setForm((prev) => {
+      const arr = [...prev[tipo]];
+      arr[idx] = val;
+      return { ...prev, [tipo]: arr };
+    });
+  };
+
+  const listadoFiltrado = useMemo(() => {
+    return estudiantes.filter((e) =>
+      `${e.nombreIdentidad} ${e.nombreSocial} ${e.curso} ${e.diagnostico}`
+        .toLowerCase().includes(busqueda.toLowerCase())
+    ).sort((a,b) => new Date(b.actualizadoEn) - new Date(a.actualizadoEn));
+  }, [estudiantes, busqueda]);
+
+  // Render components segmentados (En línea para este archivo)
+  return (
+    <div>
+      <Toast msg={toast?.msg} tipo={toast?.tipo} />
+
+      {/* HEADER GLOBAL */}
+      <header className="header-container">
+        <div className="header-content" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '12px 16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: '1 1 300px' }}>
+            {logoSrc 
+              ? <img src={logoSrc} alt="Logo" style={{ width: 48, height: 48, objectFit: 'contain', background: 'white', borderRadius: '8px', padding: '4px' }} /> 
+              : <div style={{ width: 48, height: 48, background: 'rgba(255,255,255,0.2)', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px' }}>🏫</div>
+            }
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '1.1rem', letterSpacing: '-0.025em', lineHeight: '1.2' }}>Liceo Técnico Profesional de Río Bueno</div>
+              <div style={{ fontSize: '0.65rem', opacity: 0.8, letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: '2px' }}>Informes PIE · Decreto N°170</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+             {vista !== "lista" && (
+                <>
+                  <button className="btn" style={{ background: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.3)', padding: '8px 12px' }} onClick={() => setVista("lista")}>↩ Listado</button>
+                  {vista === "editor" && (
+                    <button className="btn btn-primary" style={{ background: '#10b981', borderColor: '#10b981', padding: '8px 12px' }} onClick={() => guardarEstudiante(true)}>💾 Guardar</button>
+                  )}
+                </>
+              )}
+             <button className="btn" style={{ background: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.3)', padding: '8px 12px' }} onClick={() => window.location.href='familia.html'}>👨‍👩‍👧‍👦 Familia</button>
+             <button className="btn" style={{ background: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.3)', padding: '8px 12px' }} onClick={() => setShowConfig(true)}>⚙️</button>
+          </div>
+        </div>
+        <div className="header-divider" />
+      </header>
+
+      {/* CONTENEDOR PRINCIPAL */}
+      <main className="main-container">
+
+        {/* Modal Configuración */}
+        {showConfig && (
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="card" style={{ width: 400, padding: 32, background: 'white' }}>
+              <h2 className="section-title">⚙️ Configuración del Sistema</h2>
+              <div className="field-group">
+                <label>API Key de Google Gemini</label>
+                <input type="password" placeholder="AIzaSy..." value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+                <p style={{ fontSize: '11px', color: 'var(--text-light)', marginTop: '8px' }}>Esta clave se guarda localmente en tu navegador y es gratuita con tu cuenta de Google.</p>
+              </div>
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24 }}>
+                <button className="btn btn-secondary" onClick={() => setShowConfig(false)}>Cerrar</button>
+                <button className="btn btn-primary" onClick={() => guardarApiKey(apiKey)}>Guardar</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Inteligencia Artificial */}
+        {showAiModal && (
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="card" style={{ width: '90%', maxWidth: 700, padding: 32, background: 'white' }}>
+              <h2 className="section-title">🧠 Carga Inteligente de Información (IA)</h2>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: 16 }}>Puedes pegar todo el texto en el cuadro inferior, o subir directamente documentos o apuntes de texto (.txt) del estudiante. La IA ordenará y redactará la información utilizando lenguaje estrictamente profesional y psicopedagógico sin inventar datos.</p>
+              
+              <div style={{ marginBottom: 12, padding: '12px', background: '#f8fafc', border: '1px dashed var(--border-color)', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 600 }}>Cargar Fotos, PDFs o Apuntes (.txt):</span>
+                  <input type="file" accept=".txt,image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" multiple onChange={(e) => {
+                    const files = Array.from(e.target.files);
+                    files.forEach(file => {
+                      if (file.name.toLowerCase().endsWith('.txt')) {
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                           setAiText((prev) => prev ? prev + "\n" + ev.target.result : ev.target.result);
+                        };
+                        reader.readAsText(file);
+                      } else {
+                        const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
+                        if (validTypes.includes(file.type)) {
+                           const reader = new FileReader();
+                           reader.onload = (ev) => {
+                              const base64Data = ev.target.result.split(',')[1];
+                              setAiFiles(prev => [...prev, {
+                                name: file.name,
+                                mimeType: file.type,
+                                data: base64Data
+                              }]);
+                           };
+                           reader.readAsDataURL(file);
+                        } else {
+                           showToast(`Archivo no soportado: ${file.name}`, 'err');
+                        }
+                      }
+                    });
+                    e.target.value = null;
+                  }} style={{ fontSize: '12px', background: 'transparent', border: 'none', padding: 0 }} />
+                </div>
+                {aiFiles.length > 0 && (
+                   <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '8px', marginTop: 8 }}>
+                     {aiFiles.map((f, i) => (
+                        <div key={i} style={{ flexShrink: 0, background: 'white', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', border: '1px solid #ddd', display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
+                           📎 {f.name}
+                           <button onClick={() => setAiFiles(prev => prev.filter((_, idx) => idx !== i))} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0, fontWeight: 'bold' }}>✕</button>
+                        </div>
+                     ))}
+                   </div>
+                )}
+              </div>
+
+              <textarea 
+                value={aiText} 
+                onChange={(e) => setAiText(e.target.value)} 
+                style={{ minHeight: 250, width: '100%', marginBottom: 16 }} 
+                placeholder="Pega el texto del documento aquí o revisa el texto de tus archivos subidos..."
+              ></textarea>
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-light)' }}>Modelo: Auto-Descubrimiento Inteligente</span>
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <button className="btn btn-secondary" onClick={() => setShowAiModal(false)} disabled={procesandoIa}>Cancelar</button>
+                  <button className="btn btn-primary" onClick={procesarConIA} disabled={procesandoIa}>
+                    {procesandoIa ? "Procesando, espera..." : "🤖 Procesar Información"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* --- VISTA: LISTA --- */}
+        {vista === "lista" && (
+            <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
+                    <div>
+                        <h2 style={{ fontSize: '2rem', color: 'var(--primary)', marginBottom: '8px' }}>Informes Registrados</h2>
+                        <p style={{ color: 'var(--text-muted)' }}>Gestiona los diagnósticos y pautas de tus estudiantes.</p>
+                    </div>
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                        <label className="btn btn-secondary">
+                          📤 Importar JSON
+                          <input type="file" accept=".json" onChange={importarDatos} style={{ display: 'none' }} />
+                        </label>
+                        <button className="btn btn-secondary" onClick={exportarDatos}>📥 Exportar Backup</button>
+                        <button className="btn btn-secondary" onClick={procesarFormatoAcuerdosMasivo} style={{borderColor:'#f59e0b', color:'#f59e0b'}}>📝 Corregir Formato Acuerdos (IA)</button>
+                        <button className="btn btn-secondary" onClick={procesarSintesisMasiva} style={{borderColor:'var(--primary)', color:'var(--primary)'}}>✨ Optimizar Espacios (IA)</button>
+                        <button className="btn btn-secondary" onClick={() => window.location.href='familia.html'} style={{ padding: '10px 24px', fontSize: '1rem', borderColor: '#ec4899', color: '#ec4899' }}>👨‍👩‍👧‍👦 Informe Familia</button>
+                        <button className="btn btn-primary" onClick={nuevoEstudiante} style={{ padding: '10px 24px', fontSize: '1rem' }}>+ Nuevo Informe</button>
+                    </div>
+                </div>
+
+                <div className="search-bar">
+                    <span className="search-icon">🔍</span>
+                    <input 
+                        placeholder="Buscar por nombre, curso, RUT o diagnóstico..." 
+                        value={busqueda} 
+                        onChange={(e) => setBusqueda(e.target.value)} 
+                    />
+                </div>
+
+                {listadoFiltrado.length === 0 ? (
+                    <div style={{ textAlign: "center", padding: "80px 20px", background: "white", borderRadius: "16px", border: "2px dashed var(--border-color)", opacity: 0.8 }}>
+                        <div style={{ fontSize: "64px", marginBottom: "16px" }}>📂</div>
+                        <h3 style={{ color: "var(--text-muted)", marginBottom: "16px" }}>{busqueda ? "No hay coincidencias" : "Aún no hay informes en el sistema"}</h3>
+                        {!busqueda && <button className="btn btn-primary" onClick={nuevoEstudiante}>Comienza creando el primer informe</button>}
+                    </div>
+                ) : (
+                    <div style={{ display: 'grid', gap: '16px' }}>
+                        {listadoFiltrado.map((est) => (
+                            <div key={est.id} className="card est-card" onClick={() => editarEstudiante(est)}>
+                                <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
+                                    <div className="avatar">
+                                        {(est.nombreIdentidad || est.nombreSocial || "?")[0].toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--text-main)", marginBottom: "4px" }}>
+                                            {est.nombreIdentidad || <span style={{ color: "var(--text-light)" }}>Sin nombre</span>}
+                                            {est.nombreSocial && est.nombreSocial !== est.nombreIdentidad && <span style={{ color: "var(--text-muted)", fontWeight: 400, fontSize: "0.875rem" }}> ({est.nombreSocial})</span>}
+                                        </div>
+                                        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", fontSize: "0.875rem" }}>
+                                            {est.curso && <span className="badge badge-curso">{est.curso}</span>}
+                                            {est.diagnostico && <span className="badge badge-diag">{est.diagnostico}</span>}
+                                            <span style={{ color: "var(--text-light)" }}>📅 {new Date(est.actualizadoEn).toLocaleDateString("es-CL")}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                                    <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); setForm(est); setVista("preview"); }} style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}>📄 Ver / Exportar</button>
+                                    <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); editarEstudiante(est); }}>Editar</button>
+                                    <button className="btn btn-danger" onClick={(e) => eliminarEstudiante(est.id, e)}>Borrar</button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+                
+                <div style={{ marginTop: '48px', borderTop: '1px solid var(--border-color)', paddingTop: '24px', display: 'flex', justifyContent: 'center' }}>
+                    <label className="btn btn-secondary" style={{ fontSize: '0.75rem' }}>
+                        🖼 Cambiar Logo del Establecimiento
+                        <input type="file" accept="image/*" onChange={handleLogoUpload} style={{ display: "none" }} />
+                    </label>
+                </div>
+            </div>
+        )}
+
+        {/* --- VISTA: EDITOR --- */}
+        {vista === "editor" && form && (
+            <div className="editor-layout">
+                <aside className="sidebar">
+                    <div className="sidebar-menu">
+                        <div className="sidebar-header">
+                            Secciones del Documento
+                        </div>
+                        {SECCIONES.map((sec) => (
+                            <button 
+                                key={sec.id} 
+                                className={`sidebar-btn ${seccionActiva === sec.id ? 'active' : ''}`}
+                                onClick={() => setSeccionActiva(sec.id)}
+                            >
+                                <span style={{ fontSize: '1.2rem' }}>{sec.icon}</span> 
+                                {sec.label}
+                            </button>
+                        ))}
+                        <div style={{ padding: '16px', borderTop: '1px solid var(--border-color)', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <button className="btn btn-secondary" style={{ width: '100%', borderColor: '#10b981', color: '#10b981', background: '#f0fdf4', whiteSpace: 'normal', padding: '12px', lineHeight: '1.4' }} onClick={() => setShowAiModal(true)}>
+                                🧠 Cargar archivo / Pegar información (IA)
+                            </button>
+                            <button className="btn btn-primary" style={{ width: '100%' }} onClick={guardarEstudiante}>
+                                💾 Guardar Avances
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+
+                <div className="card" style={{ padding: '40px', background: 'white' }}>
+                    
+                    {seccionActiva === "identificacion" && (
+                        <div>
+                            <h2 className="section-title">I. IDENTIFICACIÓN</h2>
+                            <div className="grid-2">
+                                <div className="field-group">
+                                    <label>NOMBRE DE IDENTIDAD ESTUDIANTE</label>
+                                    <input value={form.nombreIdentidad} onChange={(e) => updateForm("nombreIdentidad", e.target.value)} placeholder="Ej. Juan Pérez" />
+                                </div>
+                                <div className="field-group">
+                                    <label>NOMBRE SOCIAL DEL ESTUDIANTE</label>
+                                    <input value={form.nombreSocial} onChange={(e) => updateForm("nombreSocial", e.target.value)} placeholder="Si aplica" />
+                                </div>
+                            </div>
+                            <div className="grid-3">
+                                <div className="field-group"><label>FECHA DE NACIMIENTO</label><input type="date" value={form.fechaNacimiento} onChange={(e) => updateForm("fechaNacimiento", e.target.value)} /></div>
+                                <div className="field-group"><label>EDAD</label><input value={form.edad} readOnly style={{ background: "#e2e8f0", cursor: "not-allowed", color: "var(--text-muted)" }} tabIndex="-1" /></div>
+                                <div className="field-group"><label>CURSO/NIVEL</label><input value={form.curso} onChange={(e) => updateForm("curso", e.target.value)} placeholder="Ej: 1° Medio A" /></div>
+                            </div>
+                            <div className="field-group"><label>ESTABLECIMIENTO</label><input value={form.establecimiento} onChange={(e) => updateForm("establecimiento", e.target.value)} /></div>
+                            <div className="grid-2">
+                                <div className="field-group"><label>FECHA DE EVALUACIÓN</label><input type="date" value={form.fechaEvaluacion} onChange={(e) => updateForm("fechaEvaluacion", e.target.value)} /></div>
+                                <div className="field-group"><label>FECHA DE EMISIÓN DE DIAGNÓSTICO</label><input type="date" value={form.fechaDiagnostico} onChange={(e) => updateForm("fechaDiagnostico", e.target.value)} /></div>
+                            </div>
+                            <div className="field-group"><label>DIAGNÓSTICO</label><input value={form.diagnostico} onChange={(e) => updateForm("diagnostico", e.target.value)} placeholder="TEA, DEA, FIL, etc." /></div>
+                        </div>
+                    )}
+
+                    {seccionActiva === "motivo" && (
+                        <div>
+                            <h2 className="section-title">II. Motivo de Evaluación</h2>
+                            <div className="field-group">
+                                <label>Tipo de Proceso *</label>
+                                <select value={form.motivoTipo} onChange={(e) => updateForm("motivoTipo", e.target.value)}>
+                                <option value="">Seleccione una opción...</option>
+                                <option value="Ingreso">Ingreso a PIE</option>
+                                <option value="Reevaluación">Reevaluación Continua</option>
+                                <option value="Actualización diagnóstica">Actualización de Diagnóstico</option>
+                                <option value="Otro">Otro Motivo</option>
+                                </select>
+                            </div>
+                            <div className="field-group">
+                                <label>Batería de Instrumentos Aplicados</label>
+                                <textarea value={form.instrumentosAplicados} onChange={(e) => updateForm("instrumentosAplicados", e.target.value)} style={{ minHeight: "180px" }} placeholder="- WISC-V\n- Batería Evalúa\n- Observación directa..." />
+                            </div>
+                        </div>
+                    )}
+
+                    {seccionActiva === "antecedentes" && (
+                        <div>
+                            <h2 className="section-title">III. Antecedentes Relevantes Sobre la Historia Escolar</h2>
+                            <div className="hint-box">
+                                💡 <strong>Recomendación:</strong> Detallar cronológicamente el ingreso al sistema escolar, repitencias, cambios de colegio, ingresos previos a programas PIE o cualquier antecedente médico interrelacionado.
+                            </div>
+                            <div className="field-group">
+                                <label>Historia y Trayectoria Educativa</label>
+                                <textarea value={form.antecedentesEscolar} onChange={(e) => updateForm("antecedentesEscolar", e.target.value)} style={{ minHeight: "260px" }} placeholder="El estudiante comenzó su escolaridad formal a los..." />
+                            </div>
+                        </div>
+                    )}
+
+                    {seccionActiva === "analisis" && (
+                        <div>
+                            <h2 className="section-title">IV. ANÁLISIS CUALITATIVO DE INSTRUMENTOS APLICADOS</h2>
+                            <p style={{ fontSize: '13px', color: '#666', marginBottom: 16 }}>(incorporar análisis cuantitativo de ser necesario)</p>
+                            
+                            <h3 style={{ fontSize: '1.1rem', color: 'var(--primary)', marginBottom: '16px' }}>a) Habilidades Cognitivas y Comunicativas</h3>
+                            
+                            {[
+                                { key: "areaCognitiva", label: "Área Cognitiva", hint: "Ej: Atención, memoria, funciones ejecutivas, razonamiento lógico..." },
+                                { key: "areaComunicativa", label: "Área Comunicativa", hint: "Ej: Nivel semántico, sintáctico, pragmático..." },
+                                { key: "escalaLectura", label: "Escala de Lectura", hint: "Ej: Precisión, velocidad, comprensión lectora..." },
+                                { key: "escalaEscritura", label: "Escala de Escritura", hint: "Ej: Ortografía, grafomotricidad, producción de textos..." },
+                                { key: "escalaMatematica", label: "Escala Matemática", hint: "Ej: Resolución de problemas, operatoria, numeración..." },
+                            ].map((s) => (
+                                <div className="field-group" key={s.key}>
+                                    <label style={{ color: '#475569', fontSize: '0.875rem' }}>{s.label}</label>
+                                    <p style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginBottom: '8px' }}>{s.hint}</p>
+                                    <textarea value={form[s.key]} onChange={(e) => updateForm(s.key, e.target.value)} style={{ minHeight: "100px" }} />
+                                </div>
+                            ))}
+
+                            <div className="field-group" style={{ marginTop: '32px' }}>
+                                <label style={{ color: 'var(--primary)', fontSize: '1.1rem', marginBottom: '8px' }}>b) Habilidades Personales, Socioemocionales y de Aproximación al Aprendizaje</label>
+                                <textarea value={form.habilidadesPersonales} onChange={(e) => updateForm("habilidadesPersonales", e.target.value)} style={{ minHeight: "150px" }} />
+                            </div>
+
+                            <div className="field-group" style={{ marginTop: '32px' }}>
+                                <label style={{ color: 'var(--primary)', fontSize: '1.1rem', marginBottom: '8px' }}>c) Habilidades motoras, de autonomía y sensoriales</label>
+                                <textarea value={form.habilidadesMotoras} onChange={(e) => updateForm("habilidadesMotoras", e.target.value)} style={{ minHeight: "150px" }} />
+                            </div>
+                        </div>
+                    )}
+
+                    {seccionActiva === "pauta" && (
+                        <div>
+                            <h2 className="section-title">Pauta de Observación</h2>
+                            <div className="hint-box" style={{ fontSize: '13px' }}>
+                                <strong>Escala de Valoración Docente:</strong><br/>
+                                <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                                    <li><strong>1.- En inicio:</strong> El/la estudiante aún no cumple el indicador de forma independiente y requiere apoyo permanente.</li>
+                                    <li><strong>2.- En desarrollo:</strong> El/la estudiante cumple el indicador en algunas ocasiones o requiere apoyo frecuente.</li>
+                                    <li><strong>3.- Logrado:</strong> El/la estudiante cumple el indicador de manera constante y autónoma, o con los apoyos necesarios.</li>
+                                    <li><strong>N/O:</strong> No Observado.</li>
+                                </ul>
+                            </div>
+                            
+                            {[
+                                { titulo: "A. Disposición y Aprendizaje", datos: PAUTA_PEDAGOGICA, campo: "pautaPedagogica" },
+                                { titulo: "B. Habilidades Sociales e Interacción", datos: PAUTA_SOCIAL, campo: "pautaSocial" },
+                            ].map((bloque) => (
+                                <div key={bloque.campo} style={{ marginBottom: "32px" }}>
+                                    <h3 style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '16px' }}>{bloque.titulo}</h3>
+                                    <div className="table-responsive">
+                                        <table className="pauta-table">
+                                            <thead>
+                                                <tr>
+                                                    <th style={{ width: '80%' }}>Criterio Observado</th>
+                                                    <th style={{ textAlign: 'center' }}>Nivel de Logro</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {bloque.datos.map((ind, i) => (
+                                                    <tr key={i}>
+                                                        <td>{ind}</td>
+                                                        <td style={{ textAlign: 'center' }}>
+                                                            <select style={{ padding: '6px', width: 'auto' }} value={form[bloque.campo][i]} onChange={(e) => updatePauta(bloque.campo, i, e.target.value)}>
+                                                                {LOGRO_OPCIONES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                                            </select>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            ))}
+
+                            <h3 style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '16px', marginTop: '16px', borderTop: '1px solid var(--border-color)', paddingTop: '20px' }}>Datos Docente de Aula Regular (Para Pauta Pedagógica)</h3>
+                            <div className="grid-3">
+                                <div className="field-group"><label>Nombre Completo</label><input value={form.docNombre} onChange={(e) => updateForm("docNombre", e.target.value)} /></div>
+                                <div className="field-group"><label>RUT Docente</label><input value={form.docRut} onChange={(e) => updateForm("docRut", e.target.value)} /></div>
+                                <div className="field-group"><label>Asignatura / Función</label><input value={form.docProfesion} onChange={(e) => updateForm("docProfesion", e.target.value)} /></div>
+                            </div>
+
+                            <h2 className="section-title" style={{ marginTop: '48px', borderTop: '2px dashed var(--border-color)', paddingTop: '32px' }}>Perfil Funcional Escolar (Estudiantes TEA)</h2>
+                            <div className="hint-box">
+                                Estructura de observación basada en el modelo CIF y TEACCH. Seleccione un nivel para cada aspecto evaluado.
+                            </div>
+
+                            {EVALUATION_TEA_CATEGORIES.map((cat) => (
+                                <div key={cat.id} style={{ marginBottom: "32px" }}>
+                                    <h3 style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '16px' }}>{cat.title}</h3>
+                                    <div className="table-responsive">
+                                        <table className="pauta-table">
+                                            <thead>
+                                                <tr>
+                                                    <th style={{ width: '70%' }}>Criterio Observado</th>
+                                                    <th style={{ textAlign: 'center' }}>Nivel de Autonomía</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {cat.questions.map((q, i) => (
+                                                    <tr key={i}>
+                                                        <td>{q}</td>
+                                                        <td style={{ textAlign: 'center' }}>
+                                                            <select style={{ padding: '6px', width: 'auto' }} value={form[cat.campo][i]} onChange={(e) => updatePauta(cat.campo, i, e.target.value)}>
+                                                                {SCORING_TEA_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                                            </select>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            ))}
+
+                            <h3 style={{ fontSize: '1rem', color: 'var(--primary)', marginBottom: '16px', marginTop: '16px', borderTop: '1px solid var(--border-color)', paddingTop: '20px' }}>Datos Docente/Profesional (Para Pauta TEA)</h3>
+                            <div className="grid-3">
+                                <div className="field-group"><label>Nombre Completo</label><input value={form.docTeaNombre} onChange={(e) => updateForm("docTeaNombre", e.target.value)} /></div>
+                                <div className="field-group"><label>RUT Docente</label><input value={form.docTeaRut} onChange={(e) => updateForm("docTeaRut", e.target.value)} /></div>
+                                <div className="field-group"><label>Asignatura / Función</label><input value={form.docTeaProfesion} onChange={(e) => updateForm("docTeaProfesion", e.target.value)} /></div>
+                            </div>
+                            
+                            <div style={{ marginTop: 32, padding: 24, borderRadius: 8, background: 'linear-gradient(to right, #f8fafc, #eff6ff)', border: '1px solid #bfdbfe', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', textAlign: 'center' }}>
+                                <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#1e3a8a' }}>✨ Armonización Inteligente</h3>
+                                <p style={{ fontSize: '14px', color: '#475569', margin: 0, maxWidth: 500 }}>
+                                    Utiliza la Inteligencia Artificial para actualizar y reescribir todo el informe (habilidades, síntesis, sugerencias) en base a las respuestas que acabas de marcar en la pauta superior, asegurando 100% de coherencia profesional.
+                                </p>
+                                <button className="btn btn-primary" onClick={armonizarConPauta} disabled={armonizandoPauta} style={{ marginTop: 8, background: 'linear-gradient(135deg, #2563eb, #4f46e5)', border: 'none' }}>
+                                    {armonizandoPauta ? "Armonizando el informe..." : "✨ Armonizar el Resto del Informe"}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {seccionActiva === "sintesis" && (
+                        <div>
+                            <h2 className="section-title">V. SINTESIS</h2>
+                            {[
+                                { key: "sintesisCognitiva", label: "a) Habilidades Cognitivas y Comunicativas" },
+                                { key: "sintesisPersonal", label: "b) Habilidades Personales, Socioemocionales y de Aproximación al Aprendizaje" },
+                                { key: "sintesisMotora", label: "c) Habilidades motoras, de autonomía y sensoriales" },
+                            ].map((s) => (
+                                <div className="field-group" key={s.key}><label>{s.label}</label><textarea value={form[s.key]} onChange={(e) => updateForm(s.key, e.target.value)} style={{ minHeight: "130px" }} /></div>
+                            ))}
+                            
+                            <h2 className="section-title" style={{ marginTop: '40px' }}>VI. CONCLUSIÓN</h2>
+                            <div className="field-group">
+                                <textarea value={form.sintesisConclusiones} onChange={(e) => updateForm("sintesisConclusiones", e.target.value)} style={{ minHeight: "150px" }} placeholder="Redacta la conclusión general del caso..." />
+                            </div>
+                        </div>
+                    )}
+
+                    {seccionActiva === "sugerencias" && (
+                        <div>
+                            <h2 className="section-title">VII SUGERENCIAS</h2>
+                            {[
+                                { key: "sugerEstablecimiento", label: "1.- Al establecimiento educacional" },
+                                { key: "sugerEquipoAula", label: "2.- Al equipo de aula" },
+                                { key: "sugerEstudiante", label: "3.- Al estudiante" },
+                                { key: "sugerFamilia", label: "4.- A la familia" },
+                                { key: "sugerOtros", label: "5.- Otros" },
+                                { key: "recomendacionesAVD", label: "Recomendaciones en Actividades de la Vida Diaria (AVD)" },
+                            ].map((s) => (
+                                <div className="field-group" key={s.key}><label>{s.label}</label><textarea value={form[s.key]} onChange={(e) => updateForm(s.key, e.target.value)} style={{ minHeight: "100px" }} /></div>
+                            ))}
+                        </div>
+                    )}
+
+                    {seccionActiva === "profesional" && (
+                        <div>
+                            <h2 className="section-title">IDENTIFICACIÓN DEL PROFESIONAL QUE EMITE EL INFORME</h2>
+                            <div className="grid-2">
+                                <div className="field-group"><label>Nombre Completo</label><input value={form.profNombre} onChange={(e) => updateForm("profNombre", e.target.value)} /></div>
+                                <div className="field-group"><label>Rut</label><input value={form.profRut} onChange={(e) => updateForm("profRut", e.target.value)} /></div>
+                                <div className="field-group"><label>Profesión</label><input value={form.profProfesion} onChange={(e) => updateForm("profProfesion", e.target.value)} /></div>
+                                <div className="field-group"><label>Nº Registro</label><input value={form.profRegistro} onChange={(e) => updateForm("profRegistro", e.target.value)} /></div>
+                            </div>
+                            
+                            <div style={{ marginTop: '32px', padding: '24px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px' }}>
+                                <h4 style={{ color: '#166534', marginBottom: '8px' }}>Firma y Timbre</h4>
+                                <ul style={{ fontSize: '0.875rem', color: '#15803d', paddingLeft: '20px', lineHeight: '1.8' }}>
+                                    <li>Las firmas y timbres físicos deben ser añadidos luego de imprimir el informe.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Botonera inferior */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '40px', borderTop: '1px solid var(--border-color)', paddingTop: '24px' }}>
+                        <button 
+                            className="btn btn-secondary" 
+                            onClick={() => { const idx = SECCIONES.findIndex(s => s.id === seccionActiva); if (idx > 0) { window.scrollTo(0,0); setSeccionActiva(SECCIONES[idx - 1].id); } }}
+                            disabled={SECCIONES.findIndex(s => s.id === seccionActiva) === 0}
+                        >
+                            ← Sección Anterior
+                        </button>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0px', gap: '12px' }}>
+                          <button className="btn btn-secondary" onClick={() => guardarEstudiante(true)}>
+                            💾 Guardar Avance
+                          </button>
+                          <button className="btn btn-primary"
+                            onClick={() => { const idx = SECCIONES.findIndex(s => s.id === seccionActiva); if (idx < SECCIONES.length - 1) { window.scrollTo(0,0); setSeccionActiva(SECCIONES[idx + 1].id); } else { guardarEstudiante(); setVista("lista"); } }}
+                          >
+                            {SECCIONES.findIndex(s => s.id === seccionActiva) < SECCIONES.length - 1 ? "Siguiente Paso ➔" : "💾 Guardar y Finalizar"}
+                          </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        )}
+
+        {/* --- VISTA: PREVIEW (PARA IMPRESIÓN/PDF) --- */}
+        {vista === "preview" && form && (
+            <div>
+                <div className="print-hidden" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', gap: '16px' }}>
+                    <h2 style={{ fontSize: '1.5rem', color: 'var(--primary)' }}>Vista Previa / Exportar</h2>
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                        <button className="btn btn-secondary" onClick={() => setVista("editor")}>Volver a Editar</button>
+                        <button className="btn btn-secondary" onClick={() => exportarWord(false)} style={{ color: '#2b5797' }}>📄 Descargar Word (.docx)</button>
+                        <button className="btn btn-primary" onClick={() => exportarWord(true)} style={{ background: '#25D366', border: 'none' }}>📱 Compartir / Enviar</button>
+                        <button className="btn btn-primary" onClick={() => window.print()} style={{ background: 'var(--success)' }}>🖨 Imprimir a PDF</button>
+                    </div>
+                </div>
+
+                <div className="preview-doc" id="preview-content">
+                    {/* Tabla wrapper para repetir encabezado en cada página */}
+                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead>
+                            <tr>
+                                <td style={{ paddingBottom: '6px' }}>
+                                    {/* Header Documento Official */}
+                                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+                                        <div style={{ width: '80px' }}>
+                                            {logoSrc ? <img src={logoSrc} alt="Logo" style={{ width: '100%', objectFit: "contain" }} /> : null}
+                                        </div>
+                                        <div style={{ flex: 1, textAlign: "center" }}>
+                                            <div style={{ fontSize: "10pt", color: "#000" }}>Decreto 170/2010</div>
+                                            <div style={{ fontSize: "10pt", color: "#000" }}>Evaluación Diagnóstica Integral de Necesidades Educativas Especiales</div>
+                                            <div style={{ fontSize: "12pt", fontWeight: "bold", color: "#000", marginTop: 4 }}>INFORME DE EVALUACIÓN PSICOPEDAGÓGICA</div>
+                                            <div style={{ fontSize: "10pt", fontWeight: "bold", color: "#000" }}>(Detección de NEE)</div>
+                                        </div>
+                                        <div style={{ width: '80px' }}></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td style={{ padding: 0 }}>
+
+                    <table className="mineduc-table" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '4px' }}>
+                        <tbody>
+                            <tr>
+                                <th colSpan="2" style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'left', fontSize: '12pt', background: '#fff' }}>I. IDENTIFICACIÓN</th>
+                            </tr>
+                            <tr><td style={{ width: '40%', padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>NOMBRE DE IDENTIDAD<br/>ESTUDIANTE</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.nombreIdentidad}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>NOMBRE SOCIAL DEL<br/>ESTUDIANTE</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.nombreSocial}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>FECHA DE NACIMIENTO</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.fechaNacimiento ? new Date(form.fechaNacimiento + "T12:00:00").toLocaleDateString("es-CL") : ""}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>EDAD</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.edad}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>ESTABLECIMIENTO</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.establecimiento}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>CURSO/NIVEL</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.curso}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>FECHA DE EVALUACIÓN</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.fechaEvaluacion ? new Date(form.fechaEvaluacion + "T12:00:00").toLocaleDateString("es-CL") : ""}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>DIAGNÓSTICO</td><td style={{ border: '1px solid #000', padding: '4px 8px', fontWeight: 'bold' }}>{form.diagnostico}</td></tr>
+                            <tr><td style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'right', textTransform: 'uppercase' }}>FECHA DE EMISIÓN DE<br/>DIAGNÓSTICO</td><td style={{ border: '1px solid #000', padding: '4px 8px' }}>{form.fechaDiagnostico ? new Date(form.fechaDiagnostico + "T12:00:00").toLocaleDateString("es-CL") : ""}</td></tr>
+                        </tbody>
+                    </table>
+
+                    <table className="mineduc-table" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '4px' }}>
+                        <tbody>
+                            <tr>
+                                <th colSpan="3" style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'left', fontSize: '12pt', background: '#fff' }}>II. MOTIVO DE EVALUACIÓN PSICOPEDAGOGICA</th>
+                            </tr>
+                            <tr>
+                                <td style={{ width: '33%', padding: '4px 8px', border: '1px solid #000' }}>INGRESO: {form.motivoTipo === 'INGRESO' ? 'X' : ''}</td>
+                                <td style={{ width: '33%', padding: '4px 8px', border: '1px solid #000' }}>REEVALUACIÓN: {form.motivoTipo === 'REEVALUACIÓN' ? 'X' : ''}</td>
+                                <td style={{ width: '34%', padding: '4px 8px', border: '1px solid #000' }}>OTRO: {form.motivoTipo !== 'INGRESO' && form.motivoTipo !== 'REEVALUACIÓN' ? form.motivoTipo : ''}</td>
+                            </tr>
+                            <tr>
+                                <th colSpan="3" style={{ padding: '4px 8px', border: '1px solid #000', textAlign: 'left', fontSize: '11pt', background: '#fff' }}>INSTRUMENTOS APLICADOS</th>
+                            </tr>
+                            <tr>
+                                <td colSpan="3" style={{ padding: '12px 8px', border: '1px solid #000', minHeight: '80px', whiteSpace: 'pre-wrap' }}>{form.instrumentosAplicados}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style={{ border: '1.5px solid #000', marginBottom: '4px', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '4px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '12pt' }}>III. ANTECEDENTES RELEVANTES SOBRE LA HISTORIA ESCOLAR</div>
+                        <div style={{ padding: '12px 8px', minHeight: '120px', whiteSpace: 'pre-wrap', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>{form.antecedentesEscolar}</div>
+                    </div>
+
+                    <div style={{ border: '1.5px solid #000', marginBottom: '4px', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '4px 8px', fontWeight: 'bold', textAlign: 'center', fontSize: '12pt' }}>
+                            <div>IV. ANÁLISIS CUALITATIVO DE INSTRUMENTOS APLICADOS</div>
+                            <div style={{ fontWeight: 'normal', fontStyle: 'italic', fontSize: '11pt' }}>(incorporar análisis cuantitativo de ser necesario)</div>
+                        </div>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}>
+                                <strong>a) Habilidades Cognitivas y Comunicativas</strong> <i>(Atención y concentración, Memoria (a corto y largo plazo), Funciones ejecutivas (planificación, organización, control inhibitorio), Razonamiento lógico-matemático, Resolución de problemas y creatividad, Lenguaje oral y escrito (vocabulario, gramática, coherencia), Comprensión lectora y auditiva, Expresión oral y escrita, Uso de sistemas alternativos o aumentativos de comunicación (cuando es necesario), Relaciones lógico-matemáticas, lectura, escritura, aprendizajes matemáticos, Habilidades digitales (manejo de tecnología), Habilidades adaptativas (transferencia de aprendizajes a contextos nuevos).</i>
+                            </div>
+                            <div style={{ whiteSpace: 'pre-wrap', paddingBottom: '8px' }}>
+                                {form.areaCognitiva ? `Área cognitiva:\n${form.areaCognitiva}\n\n` : ''}
+                                {form.areaComunicativa ? `Área comunicativa:\n${form.areaComunicativa}\n\n` : ''}
+                                {form.escalaLectura ? `Escala de lectura:\n${form.escalaLectura}\n\n` : ''}
+                                {form.escalaEscritura ? `Escala de escritura:\n${form.escalaEscritura}\n\n` : ''}
+                                {form.escalaMatematica ? `Escala Matemática:\n${form.escalaMatematica}` : ''}
+                            </div>
+                        </div>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}>
+                                <strong>b) Habilidades Personales, Socioemocionales y de Aproximación al Aprendizaje</strong> <i>(autoestima y autoconfianza, motivación intrínseca, talentos e intereses personales, manejo de emociones y autorregulación emocional, tolerancia a la frustración, trabajo en equipo y cooperación, empatía y respeto por la diversidad, resolución de conflictos, habilidades para pedir ayuda y ofrecer apoyo, curiosidad e interés, persistencia y esfuerzo, estrategias para aprender —organización, uso de recursos, autocontrol— y flexibilidad cognitiva para adaptarse a cambios y nuevos desafíos).</i>
+                            </div>
+                            <div style={{ whiteSpace: 'pre-wrap', minHeight: '80px' }}>{form.habilidadesPersonales}</div>
+                        </div>
+                        <div style={{ padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}>
+                                <strong>c) Habilidades motoras, de autonomía y sensoriales</strong> <i>(motricidad gruesa (equilibrio, desplazamiento, coordinación general), motricidad fina (destreza manual, escritura, manipulación de objetos), autonomía funcional / cuidado de sí mismo (higiene personal, alimentación, vestuario, manejo del tiempo y rutinas, seguridad personal y autocuidado) y capacidades sensoperceptivas (visión, audición, tacto, gusto y olfato, integración sensorial, uso de ayudas técnicas como audífonos, lentes o bastón).</i>
+                            </div>
+                            <div style={{ whiteSpace: 'pre-wrap', minHeight: '80px' }}>{form.habilidadesMotoras}</div>
+                        </div>
+                    </div>
+
+                    
+
+                    <div style={{ border: '1.5px solid #000', marginBottom: '4px', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '4px 8px', fontWeight: 'bold', textAlign: 'left', fontSize: '12pt' }}>
+                            <div>V.  SINTESIS</div>
+                            <div style={{ fontWeight: 'normal', fontStyle: 'italic', fontSize: '10pt', marginTop: '4px', textAlign: 'justify' }}>
+                                (Fortalezas: los aspectos positivos o recursos del/la estudiante — capacidades, avances, intereses, Desafíos o necesidades: dificultades, barreras o aspectos por mejorar, Progresos: cómo ha evolucionado respecto de evaluaciones previas o metas establecidas, Contexto: factores del entorno que influyen — familia, escuela, apoyos, condiciones socioemocionales, Recomendaciones / proyecciones: sugerencias para continuar el apoyo, adaptaciones, objetivos próximos, Estrategias que han funcionado: prácticas, metodologías o recursos que han sido efectivos)
+                            </div>
+                        </div>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}><strong>a) Habilidades Cognitivas y Comunicativas</strong></div>
+                            <div style={{ whiteSpace: 'pre-wrap', minHeight: '60px' }}>{form.sintesisCognitiva}</div>
+                        </div>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}><strong>b) Habilidades Personales, Socioemocionales y de Aproximación al Aprendizaje</strong></div>
+                            <div style={{ whiteSpace: 'pre-wrap', minHeight: '60px' }}>{form.sintesisPersonal}</div>
+                        </div>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}><strong>c) Habilidades motoras, de autonomía y sensoriales</strong></div>
+                            <div style={{ whiteSpace: 'pre-wrap', minHeight: '60px' }}>{form.sintesisMotora}</div>
+                        </div>
+                        <div style={{ padding: '8px', textAlign: 'justify', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                            <div style={{ marginBottom: '8px', fontSize: '11pt' }}><strong>Conclusión</strong></div>
+                            <div style={{ whiteSpace: 'pre-wrap', minHeight: '80px' }}>{form.sintesisConclusiones}</div>
+                        </div>
+                    </div>
+
+                    
+
+                    <div style={{ border: '1.5px solid #000', marginBottom: '4px', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                        <div style={{ borderBottom: '1.5px solid #000', padding: '4px 8px', fontWeight: 'bold', textAlign: 'left', fontSize: '12pt' }}>VI. Sugerencias</div>
+                        {[
+                            { label: "1.- Al establecimiento educacional", val: form.sugerEstablecimiento },
+                            { label: "2.- Al equipo de aula", val: form.sugerEquipoAula },
+                            { label: "3.- Al estudiante", val: form.sugerEstudiante },
+                            { label: "4.- A la familia", val: form.sugerFamilia },
+                            { label: "5.- Otros", val: form.sugerOtros },
+                        ].map((s, i, arr) => (
+                            <div key={s.label} style={{ borderBottom: i < arr.length - 1 ? '1.5px solid #000' : 'none', padding: '8px', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}>
+                                <div style={{ fontSize: '11pt' }}>
+                                    <strong>{s.label}</strong>
+                                    {s.val ? <div style={{ marginTop: '8px', whiteSpace: 'pre-wrap' }}>{s.val}</div> : null}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <table className="mineduc-table" style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '40px', marginTop: '24px' }}>
+                        <tbody>
+                            <tr>
+                                <th colSpan="2" style={{ padding: '6px 8px', border: '1px solid #000', textAlign: 'center', fontSize: '12pt', background: '#fff' }}>IDENTIFICACIÓN DEL PROFESIONAL QUE EMITE EL INFORME</th>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: '8px', border: '1px solid #000', textAlign: 'center', width: '35%' }}>Nombre completo</td>
+                                <td style={{ padding: '8px', border: '1px solid #000', width: '65%' }}>{form.profNombre}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: '8px', border: '1px solid #000', textAlign: 'center' }}>RUT</td>
+                                <td style={{ padding: '8px', border: '1px solid #000' }}>{form.profRut}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: '8px', border: '1px solid #000', textAlign: 'center' }}>Profesión</td>
+                                <td style={{ padding: '8px', border: '1px solid #000' }}>{form.profProfesion}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: '8px', border: '1px solid #000', textAlign: 'center' }}>N° de registro</td>
+                                <td style={{ padding: '8px', border: '1px solid #000' }}>{form.profRegistro}</td>
+                            </tr>
+                            <tr>
+                                <td style={{ padding: '8px', border: '1px solid #000', textAlign: 'center', verticalAlign: 'middle', height: '120px' }}>Firma y Timbre</td>
+                                <td style={{ padding: '8px', border: '1px solid #000', height: '120px' }}></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    {/* Footer Oficial MINEDUC para impresión */}
+                    <div className="mineduc-footer">
+                        <div style={{ marginBottom: '6px', color: '#000', fontSize: '9pt' }}>
+                            No se debe modificar el formato oficial; cada apartado debe conservar su estructura e información base.
+                        </div>
+                        <div style={{ display: 'flex', height: '6px', width: '100%' }}>
+                            <div style={{ width: '40%', background: '#1c62a1' }}></div>
+                            <div style={{ width: '60%', background: '#e03a3e' }}></div>
+                        </div>
+                    </div>
+
+                    {/* --- ANEXO I: PAUTA PEDAGÓGICA --- */}
+                    <div style={{ pageBreakBefore: 'always', breakBefore: 'page' }} />
+                    <div className="preview-section-header" style={{ textAlign: 'center', fontSize: '11pt' }}>ANEXO I: PAUTA DE EVALUACIÓN Y OBSERVACIÓN PEDAGÓGICA DEL ESTUDIANTE EN EL CONTEXTO ESCOLAR</div>
+                    
+                    <table className="preview-table" style={{ fontSize: "10pt", marginBottom: '16px', border: '1px solid #000' }}>
+                        <tbody>
+                            <tr>
+                                <td style={{ width: '20%', fontWeight: 'bold' }}>Nombre Estudiante</td>
+                                <td>{form.nombreIdentidad}</td>
+                                <td style={{ width: '15%', fontWeight: 'bold' }}>Curso</td>
+                                <td style={{ width: '15%' }}>{form.curso}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <div style={{ fontSize: '8.5pt', fontStyle: 'italic', marginBottom: '8px', border: '1px solid #ccc', padding: '6px', borderRadius: '4px' }}>
+                        <strong>Escala:</strong><br />
+                        <strong>1.- En inicio:</strong> El/la estudiante aún no cumple el indicador de forma independiente y requiere apoyo permanente.<br />
+                        <strong>2.- En desarrollo:</strong> El/la estudiante cumple el indicador en algunas ocasiones o requiere apoyo frecuente.<br />
+                        <strong>3.- Logrado:</strong> El/la estudiante cumple el indicador de manera constante y autónoma, o con los apoyos necesarios.<br />
+                        <strong>N/O:</strong> No Observado.
+                    </div>
+                    
+                    <table className="preview-table" style={{ fontSize: "10pt" }}>
+                        <thead>
+                            <tr style={{ background: "#e2e8f0" }}><th colSpan="2">A. Disposición y Aprendizaje (Área Pedagógica)</th><th>Logro</th></tr>
+                        </thead>
+                        <tbody>
+                        {PAUTA_PEDAGOGICA.map((ind, i) => (
+                            <tr key={i}>
+                                <td style={{ width: '5%', textAlign: 'center' }}>{i + 1}</td>
+                                <td>{ind}</td>
+                                <td style={{ textAlign: "center", fontWeight: "bold", width: '15%' }}>{form.pautaPedagogica[i] || "—"}</td>
+                            </tr>
+                        ))}
+                        </tbody>
+                        <thead>
+                            <tr style={{ background: "#e2e8f0" }}><th colSpan="2">B. Habilidades Sociales e Interacción</th><th>Logro</th></tr>
+                        </thead>
+                        <tbody>
+                        {PAUTA_SOCIAL.map((ind, i) => (
+                            <tr key={i}>
+                                <td style={{ width: '5%', textAlign: 'center' }}>{i + 1}</td>
+                                <td>{ind}</td>
+                                <td style={{ textAlign: "center", fontWeight: "bold", width: '15%' }}>{form.pautaSocial[i] || "—"}</td>
+                            </tr>
+                        ))}
+                        </tbody>
+                    </table>
+                    
+                    <div style={{ marginTop: '40px', pageBreakInside: 'avoid' }}>
+                        <div className="preview-section-header" style={{ fontSize: '10pt', marginTop: '16px' }}>IDENTIFICACIÓN DEL DOCENTE DE AULA REGULAR QUE EMITE EL INFORME</div>
+                        <table className="preview-table" style={{ marginTop: '8px', border: 'none' }}>
+                            <tbody>
+                                <tr style={{ border: 'none' }}>
+                                    <td style={{ border: 'none', width: '50%' }}>
+                                        <div style={{ marginBottom: '8px' }}><strong>Nombre completo:</strong> {form.docNombre}</div>
+                                        <div style={{ marginBottom: '8px' }}><strong>Profesión:</strong> {form.docProfesion}</div>
+                                    </td>
+                                    <td style={{ border: 'none', width: '50%' }}>
+                                        <div style={{ marginBottom: '8px' }}><strong>RUT:</strong> {form.docRut}</div>
+                                    </td>
+                                </tr>
+                                <tr style={{ border: 'none' }}>
+                                    <td colSpan="2" style={{ border: 'none', textAlign: 'center', paddingTop: '60px' }}>
+                                        <div style={{ width: '250px', borderTop: '1px solid #000', margin: '0 auto', paddingTop: '8px' }}>
+                                            Firma
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* --- ANEXO II: PAUTA TEA SIEMPRE VISIBLE --- */}
+                    <div style={{ pageBreakBefore: 'always', breakBefore: 'page' }} />
+                    <div className="preview-section-header" style={{ textAlign: 'center', fontSize: '11pt' }}>ANEXO II: PAUTA DE OBSERVACIÓN TEA</div>
+                    
+                    <table className="preview-table" style={{ fontSize: "10pt", marginBottom: '16px', border: '1px solid #000' }}>
+                        <tbody>
+                            <tr>
+                                <td style={{ width: '20%', fontWeight: 'bold' }}>Nombre Estudiante</td>
+                                <td>{form.nombreIdentidad}</td>
+                                <td style={{ width: '15%', fontWeight: 'bold' }}>Curso</td>
+                                <td style={{ width: '15%' }}>{form.curso}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    
+                    <div style={{ fontSize: '9pt', fontStyle: 'italic', marginBottom: '8px', textAlign: 'center' }}>Escala de Autonomía: 1=Rara vez / Apoyo Total | 2=A veces / Apoyo Significativo | 3=Generalmente / Apoyo Mínimo | 4=Siempre / Autónomo</div>
+                    
+                    {EVALUATION_TEA_CATEGORIES.map((cat) => (
+                        <table key={cat.id} className="preview-table" style={{ fontSize: "10pt", marginBottom: '16px' }}>
+                            <thead>
+                                <tr style={{ background: "#eef2ff" }}>
+                                    <th colSpan="2" style={{ color: '#3730a3' }}>{cat.title}</th>
+                                    <th style={{ width: '15%', textAlign: 'center', color: '#3730a3' }}>Autonomía</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {cat.questions.map((q, i) => (
+                                    <tr key={i}>
+                                        <td style={{ width: '5%', textAlign: 'center' }}>{i + 1}</td>
+                                        <td>{q}</td>
+                                        <td style={{ textAlign: "center", fontWeight: "bold" }}>{form[cat.campo] && form[cat.campo][i] ? form[cat.campo][i] : "—"}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    ))}
+                    <div style={{ fontSize: '10pt', marginTop: '8px', marginBottom: '24px' }}>
+                        Instrumento de observación basado en Clasificación Internacional del Funcionamiento (CIF) y Modelo TEACCH.
+                    </div>
+
+                    <div style={{ marginTop: '20px', pageBreakInside: 'avoid' }}>
+                        <div className="preview-section-header" style={{ fontSize: '10pt' }}>IDENTIFICACIÓN DEL DOCENTE O PROFESIONAL</div>
+                        <table className="preview-table" style={{ marginTop: '8px', border: 'none' }}>
+                            <tbody>
+                                <tr style={{ border: 'none' }}>
+                                    <td style={{ border: 'none', width: '50%' }}>
+                                        <div style={{ marginBottom: '8px' }}><strong>Nombre completo:</strong> {form.docTeaNombre}</div>
+                                        <div style={{ marginBottom: '8px' }}><strong>Profesión / Cargo:</strong> {form.docTeaProfesion}</div>
+                                    </td>
+                                    <td style={{ border: 'none', width: '50%' }}>
+                                        <div style={{ marginBottom: '8px' }}><strong>RUT:</strong> {form.docTeaRut}</div>
+                                    </td>
+                                </tr>
+                                <tr style={{ border: 'none' }}>
+                                    <td colSpan="2" style={{ border: 'none', textAlign: 'center', paddingTop: '60px' }}>
+                                        <div style={{ width: '250px', borderTop: '1px solid #000', margin: '0 auto', paddingTop: '8px' }}>
+                                            Firma
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                            </td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td style={{ paddingTop: '8px' }}>
+                                    {/* Footer Oficial MINEDUC - se repite en cada página */}
+                                    <div style={{ textAlign: 'center', color: '#000', fontSize: '7.5pt', marginBottom: '5px', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                                        No se debe modificar el formato oficial; cada apartado debe conservar su estructura e información base.
+                                    </div>
+                                    <div style={{ display: 'flex', height: '8px', width: '100%', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                                        <div style={{ width: '40%', background: '#1c62a1', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}></div>
+                                        <div style={{ width: '60%', background: '#e03a3e', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                </div>
+            </div>
+        )}
+
+      </main>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+
+</script>
+</body>
+</html>
