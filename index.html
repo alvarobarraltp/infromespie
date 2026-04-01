@@ -916,7 +916,79 @@ Texto original:
     ).sort((a,b) => new Date(b.actualizadoEn) - new Date(a.actualizadoEn));
   }, [estudiantes, busqueda]);
 
-  // Render components segmentados (En línea para este archivo)
+    const exportarWord = async (esCompartir = false) => {
+        try {
+            const content = document.getElementById('preview-content');
+            if (!content) {
+                showToast("Error: No se encontró el contenido del informe para exportar", "err");
+                return;
+            }
+
+            // Clonar para limpiar elementos de UI (botones de IA, etc.)
+            const clone = content.cloneNode(true);
+            clone.querySelectorAll('.print-hidden, button').forEach(el => el.remove());
+            
+            // Forzar estilos inline para que el generador de Word los reconozca mejor
+            clone.querySelectorAll('table').forEach(t => {
+                t.style.border = '1px solid black';
+                t.style.borderCollapse = 'collapse';
+                t.style.width = '100%';
+                t.style.marginBottom = '10px';
+                t.style.fontFamily = 'Arial Narrow, Arial, sans-serif';
+            });
+            clone.querySelectorAll('td, th').forEach(c => {
+                c.style.border = '1px solid black';
+                c.style.padding = '4px';
+                c.style.fontSize = '9pt';
+            });
+
+            const htmlContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="utf-8">
+                    <title>Informe Psicopedagógico</title>
+                    <style>
+                        body { font-family: 'Arial Narrow', Arial, sans-serif; }
+                        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                        th, td { border: 1px solid black; padding: 5px; text-align: left; }
+                        .header-salmon { background-color: #fce4d6 !important; }
+                        .preview-section-header { font-weight: bold; background: #f1f5f9; padding: 5px; }
+                        @page { size: letter; margin: 2cm; }
+                    </style>
+                </head>
+                <body>
+                    ${clone.innerHTML}
+                </body>
+                </html>
+            `;
+
+            const converted = htmlDocx.asBlob(htmlContent);
+            const fileName = `Informe_${form.nombreIdentidad.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.docx`;
+
+            if (esCompartir && navigator.share) {
+                const file = new File([converted], fileName, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+                try {
+                    await navigator.share({
+                        title: `Informe Psicopedagógico - ${form.nombreIdentidad}`,
+                        text: `Adjunto informe psicopedagógico de ${form.nombreIdentidad}.`,
+                        files: [file]
+                    });
+                    showToast("Enviado con éxito", "ok");
+                } catch (err) {
+                    if (err.name !== 'AbortError') showToast("Error al compartir", "err");
+                }
+            } else {
+                saveAs(converted, fileName);
+                showToast("Documento Word generado ✨", "ok");
+            }
+        } catch (err) {
+            console.error("Error exportando a Word:", err);
+            showToast("Error al generar el documento Word", "err");
+        }
+    };
+
+    // Render components segmentados (En línea para este archivo)
   return (
     <div>
       <Toast msg={toast?.msg} tipo={toast?.tipo} />
@@ -1131,16 +1203,16 @@ Texto original:
                                 className={`sidebar-btn ${seccionActiva === sec.id ? 'active' : ''}`}
                                 onClick={() => setSeccionActiva(sec.id)}
                             >
-                                <span style={{ fontSize: '1.2rem' }}>{sec.icon}</span> 
+                                <span style={{ fontSize: '0.6rem' }}>{sec.icon}</span> 
                                 {sec.label}
                             </button>
                         ))}
-                        <div style={{ padding: '16px', borderTop: '1px solid var(--border-color)', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <button className="btn btn-secondary" style={{ width: '100%', borderColor: '#10b981', color: '#10b981', background: '#f0fdf4', whiteSpace: 'normal', padding: '12px', lineHeight: '1.4' }} onClick={() => setShowAiModal(true)}>
-                                🧠 Cargar archivo / Pegar información (IA)
+                        <div style={{ padding: '8px', borderTop: '1px solid var(--border-color)', background: '#f8fafc', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                            <button className="btn btn-secondary" style={{ width: '100%', borderColor: '#10b981', color: '#10b981', background: '#f0fdf4', whiteSpace: 'normal', padding: '8px 4px', fontSize: '0.7rem', lineHeight: '1.2' }} onClick={() => setShowAiModal(true)}>
+                                🧠 Cargar (IA)
                             </button>
-                            <button className="btn btn-primary" style={{ width: '100%' }} onClick={guardarEstudiante}>
-                                💾 Guardar Avances
+                            <button className="btn btn-primary" style={{ width: '100%', padding: '8px 4px', fontSize: '0.7rem' }} onClick={guardarEstudiante}>
+                                💾 Guardar
                             </button>
                         </div>
                     </div>
@@ -1398,22 +1470,24 @@ Texto original:
                     )}
 
                     {/* Botonera inferior */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '40px', borderTop: '1px solid var(--border-color)', paddingTop: '24px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: '40px', borderTop: '1px solid var(--border-color)', paddingTop: '24px', gap: '12px' }}>
                         <button 
                             className="btn btn-secondary" 
                             onClick={() => { const idx = SECCIONES.findIndex(s => s.id === seccionActiva); if (idx > 0) { window.scrollTo(0,0); setSeccionActiva(SECCIONES[idx - 1].id); } }}
                             disabled={SECCIONES.findIndex(s => s.id === seccionActiva) === 0}
+                            style={{ flex: '1 1 auto', minWidth: '120px' }}
                         >
-                            ← Sección Anterior
+                            ← Anterior
                         </button>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0px', gap: '12px' }}>
-                          <button className="btn btn-secondary" onClick={() => guardarEstudiante(true)}>
-                            💾 Guardar Avance
+                        <div style={{ display: 'flex', flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end', gap: '8px' }}>
+                          <button className="btn btn-secondary" onClick={() => guardarEstudiante(true)} style={{ flex: '1 1 auto', minWidth: '120px' }}>
+                            💾 Guardar
                           </button>
                           <button className="btn btn-primary"
                             onClick={() => { const idx = SECCIONES.findIndex(s => s.id === seccionActiva); if (idx < SECCIONES.length - 1) { window.scrollTo(0,0); setSeccionActiva(SECCIONES[idx + 1].id); } else { guardarEstudiante(); setVista("lista"); } }}
+                            style={{ flex: '1 1 auto', minWidth: '140px' }}
                           >
-                            {SECCIONES.findIndex(s => s.id === seccionActiva) < SECCIONES.length - 1 ? "Siguiente Paso ➔" : "💾 Guardar y Finalizar"}
+                            {SECCIONES.findIndex(s => s.id === seccionActiva) < SECCIONES.length - 1 ? "Siguiente Paso ➔" : "💾 Finalizar"}
                           </button>
                         </div>
                     </div>
@@ -1443,16 +1517,18 @@ Texto original:
                                 <td style={{ paddingBottom: '6px' }}>
                                     {/* Header Documento Official */}
                                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-                                        <div style={{ width: '80px' }}>
-                                            {logoSrc ? <img src={logoSrc} alt="Logo" style={{ width: '100%', objectFit: "contain" }} /> : null}
+                                        <div style={{ width: '85px', minHeight: '50px' }}>
+                                            <img src="logo mineduc.png" alt="Mineduc Logo Official" style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />
                                         </div>
-                                        <div style={{ flex: 1, textAlign: "center" }}>
-                                            <div style={{ fontSize: "10pt", color: "#000" }}>Decreto 170/2010</div>
-                                            <div style={{ fontSize: "10pt", color: "#000" }}>Evaluación Diagnóstica Integral de Necesidades Educativas Especiales</div>
-                                            <div style={{ fontSize: "12pt", fontWeight: "bold", color: "#000", marginTop: 4 }}>INFORME DE EVALUACIÓN PSICOPEDAGÓGICA</div>
-                                            <div style={{ fontSize: "10pt", fontWeight: "bold", color: "#000" }}>(Detección de NEE)</div>
+                                        <div style={{ flex: 1, textAlign: "center", padding: '0 10px' }}>
+                                            <div style={{ fontSize: "9pt", color: "#000", fontFamily: 'Arial Narrow, Arial, sans-serif' }}>Decreto 170/2010</div>
+                                            <div style={{ fontSize: "9pt", color: "#000", fontFamily: 'Arial Narrow, Arial, sans-serif' }}>Evaluación Diagnóstica Integral de Necesidades Educativas Especiales</div>
+                                            <div style={{ fontSize: "12pt", fontWeight: "bold", color: "#000", marginTop: 4, fontFamily: 'Arial Narrow, Arial, sans-serif' }}>INFORME DE EVALUACIÓN PSICOPEDAGÓGICA</div>
+                                            <div style={{ fontSize: "10pt", fontWeight: "bold", color: "#000", fontFamily: 'Arial Narrow, Arial, sans-serif' }}>(Detección de NEE)</div>
                                         </div>
-                                        <div style={{ width: '80px' }}></div>
+                                        <div style={{ width: '85px', minHeight: '50px', textAlign: 'right' }}>
+                                            {logoSrc ? <img src={logoSrc} alt="Logo Inst" style={{ width: '100%', objectFit: "contain" }} /> : null}
+                                        </div>
                                     </div>
                                 </td>
                             </tr>
@@ -1609,10 +1685,10 @@ Texto original:
 
                     {/* Footer Oficial MINEDUC para impresión */}
                     <div className="mineduc-footer">
-                        <div style={{ marginBottom: '6px', color: '#000', fontSize: '9pt' }}>
+                        <div style={{ marginBottom: '6px', color: '#000', fontSize: '8pt', textAlign: 'center', fontFamily: 'Arial Narrow, Arial, sans-serif' }}>
                             No se debe modificar el formato oficial; cada apartado debe conservar su estructura e información base.
                         </div>
-                        <div style={{ display: 'flex', height: '6px', width: '100%' }}>
+                        <div style={{ display: 'flex', height: '8px', width: '100%', gap: 0 }}>
                             <div style={{ width: '40%', background: '#1c62a1' }}></div>
                             <div style={{ width: '60%', background: '#e03a3e' }}></div>
                         </div>
@@ -1758,14 +1834,14 @@ Texto original:
 
                             </td></tr>
                         </tbody>
-                        <tfoot>
+                        <tfoot className="mineduc-footer">
                             <tr>
                                 <td style={{ paddingTop: '8px' }}>
                                     {/* Footer Oficial MINEDUC - se repite en cada página */}
                                     <div style={{ textAlign: 'center', color: '#000', fontSize: '7.5pt', marginBottom: '5px', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                                         No se debe modificar el formato oficial; cada apartado debe conservar su estructura e información base.
                                     </div>
-                                    <div style={{ display: 'flex', height: '8px', width: '100%', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                                    <div style={{ display: 'flex', height: '10px', width: '100%', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
                                         <div style={{ width: '40%', background: '#1c62a1', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}></div>
                                         <div style={{ width: '60%', background: '#e03a3e', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}></div>
                                     </div>
